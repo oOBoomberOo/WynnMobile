@@ -74,5 +74,6 @@ public class WynnMobile implements ClientModInitializer {
 		TouchHud.tick();
 		ActionCamera.tick();
 		Targeting.tick();
+		dev.wynnmobile.target.AimOutline.tick();
 	}
 }

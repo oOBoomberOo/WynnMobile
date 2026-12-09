@@ -26,7 +26,7 @@ public class SettingsScreen extends Screen {
 		WMConfig c = WMConfig.get();
 		int colW = Math.min(200, (width - 30) / 2);
 		int left = width / 2 - colW - 5, right = width / 2 + 5;
-		int y = 28, row = 24;
+		int y = 22, row = 22;
 
 		cycle(left, y, colW, () -> "Touch controls: " + c.touchMode, () -> c.touchMode = next(c.touchMode));
 		cycle(right, y, colW, () -> "Camera: " + (c.cameraMode == WMConfig.CameraMode.ACTION ? "Action (fixed)" : "Free (drag)"),
@@ -49,6 +49,22 @@ public class SettingsScreen extends Screen {
 		y += row;
 		number(left, y, colW, () -> String.format("Action cam distance: %.1f", c.actionDistance), d -> c.actionDistance = clamp(c.actionDistance + d * 0.5f, 2f, 6f));
 		cycle(right, y, colW, () -> "Vibration: " + (c.haptics ? "on" : "off"), () -> c.haptics = !c.haptics);
+		y += row;
+		cycle(left, y, colW, () -> "Gyro aim: " + (!c.gyroEnabled ? "off" : c.gyroOnlyWhileAiming ? "while aiming" : "always"), () -> {
+			if (!c.gyroEnabled) { c.gyroEnabled = true; c.gyroOnlyWhileAiming = false; }
+			else if (!c.gyroOnlyWhileAiming) c.gyroOnlyWhileAiming = true;
+			else c.gyroEnabled = false;
+		});
+		number(right, y, colW, () -> String.format("Gyro speed: %.1f", c.gyroSensitivity), d -> c.gyroSensitivity = clamp(c.gyroSensitivity + d * 0.1f, 0.2f, 5f));
+		y += row;
+		cycle(left, y, colW, () -> "Gyro invert X/Y: " + (c.gyroInvertX ? "X" : "-") + (c.gyroInvertY ? "Y" : "-"), () -> {
+			// cycles none -> X -> Y -> XY
+			int v = (c.gyroInvertX ? 1 : 0) + (c.gyroInvertY ? 2 : 0);
+			v = (v + 1) % 4;
+			c.gyroInvertX = (v & 1) != 0;
+			c.gyroInvertY = (v & 2) != 0;
+		});
+		cycle(right, y, colW, () -> "Outline mob in aim: " + (c.aimOutline ? "on" : "off"), () -> c.aimOutline = !c.aimOutline);
 		y += row + 6;
 
 		addRenderableWidget(Button.builder(Component.literal("Edit button layout"), b -> minecraft.setScreen(new LayoutEditorScreen(this)))

@@ -6,11 +6,16 @@
     "CameraMixin",
     "ClientPacketListenerMixin",
     "ContainerScreenInvoker",
+    "EntityColorMixin",
     "GameRendererInvoker",
-    "KeyboardInputMixin",
+    "GlowMixin",
     "KeyMappingAccessor",
+    "KeyboardInputMixin",
     "MinecraftInvoker",
+    "MouseHandlerInvoker",
     "MouseHandlerMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -60,7 +60,7 @@ public class Control {
 		if (!square) Draw.ring(g, cx, cy, r, Draw.alpha(accent, a));
 		String text = label.get();
 		String sub = subLabel.get();
-		int textColor = Draw.alpha(0xFFFFFF, Math.min(1f, a + 0.3f));
+		int textColor = Draw.alpha(highlighted.getAsBoolean() ? 0xFFD54F : 0xFFFFFF, Math.min(1f, a + 0.3f));
 		if (sub != null) {
 			Draw.label(g, text, cx, cy - r * 0.18f, textColor);
 			Draw.smallLabel(g, sub, cx, cy + r * 0.42f, textColor);

@@ -47,6 +47,24 @@ public final class Actions {
 		mc.getConnection().send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, mc.player.getYRot(), mc.player.getXRot()));
 	}
 
+	/** Set while we deliberately send a scroll, so the in-game scroll blocker lets it through. */
+	public static boolean allowScroll;
+
+	/**
+	 * One mouse-wheel notch, exactly like a real scroll (dy > 0 = up). Real scrolling is blocked
+	 * in-game because the launcher fakes it from two-finger touches; these arrows replace it, e.g.
+	 * for Wynncraft's class selection.
+	 */
+	public static void scroll(double dy) {
+		Minecraft mc = mc();
+		allowScroll = true;
+		try {
+			((dev.wynnmobile.mixin.MouseHandlerInvoker) mc.mouseHandler).wynnmobile$invokeScroll(mc.getWindow().handle(), 0, dy);
+		} finally {
+			allowScroll = false;
+		}
+	}
+
 	public static void selectHotbar(int slot) {
 		Minecraft mc = mc();
 		if (mc.player != null && slot >= 0 && slot < 9) mc.player.getInventory().setSelectedSlot(slot);

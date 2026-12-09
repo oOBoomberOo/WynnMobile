@@ -38,6 +38,17 @@ public final class WMConfig {
 	/** Off by default: the player chose no targeting for v0.1. */
 	public boolean targetMarker = false;
 	public boolean haptics = true;
+	/** Controller-style gyro aiming (Android only). */
+	public boolean gyroEnabled = true;
+	/** Only use the gyro while a finger is on Attack, a spell or the look area. */
+	public boolean gyroOnlyWhileAiming = false;
+	/** Camera degrees per degree the phone turns. */
+	public float gyroSensitivity = 1.5f;
+	public boolean gyroInvertX = false;
+	public boolean gyroInvertY = false;
+	/** Outline the mob that is directly in your aim (blocked by walls, like the crosshair). */
+	public boolean aimOutline = true;
+	public float aimOutlineRange = 40f;
 	public float opacity = 0.65f;
 	public float scale = 1.0f;
 	/** Push the joystick past this fraction of its radius to sprint. */

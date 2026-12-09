@@ -4,7 +4,7 @@ Touch controls for playing Wynncraft on your Android phone.
 
 WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-screen buttons in the style of mobile MMORPGs: a joystick, an Attack button, four spell buttons and more. It is made for [Wynncraft](https://wynncraft.com) played through **Amethyst Launcher** on Android.
 
-- Version: 0.1.1
+- Version: 0.2.0
 - Minecraft: 1.21.11
 - Loader: Fabric Loader 0.16 or newer
 - Needs: [Fabric API](https://modrinth.com/mod/fabric-api)
@@ -27,7 +27,7 @@ WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-scr
 ## Install and setup (Amethyst Launcher)
 
 1. In Amethyst, create a profile with **Fabric Loader for Minecraft 1.21.11**.
-2. Download **Fabric API** for 1.21.11 and the **wynnmobile-0.1.1.jar** file. Put both into the profile's `mods` folder.
+2. Download **Fabric API** for 1.21.11 and the **wynnmobile-0.2.0.jar** file. Put both into the profile's `mods` folder.
 3. In Amethyst, open **Settings > Controls > TouchController Settings** and turn on **Force enable TouchController**. This gives the mod real multi-touch. Without it you can only use one finger at a time.
 4. Make an empty control layout so the launcher's own buttons do not cover the game:
    1. Open the launcher's custom controls editor.
@@ -56,6 +56,8 @@ If you see the yellow message "Single-touch mode" at the top of the screen, step
 | Next (talk) | Right of the joystick | A quick sneak tap that advances NPC dialogue by one line. It never leaves you sneaking. |
 | Use | Appears when needed | Right click on what you look at: NPCs, chests, menus. |
 | F | Above the spells | Presses the swap-hands key (F). Wynncraft uses it for some abilities. |
+| < and > | Either side of the hotbar | One scroll-wheel notch each. Use these wherever the game wants scrolling, such as Wynncraft's class selection. |
+| Gyro | Top left bar | Turn gyro aiming on or off (lit when on). |
 | Hotbar | Bottom middle | Tap a slot to select it. Scrolling never changes the slot while touch controls are on, so two-finger play can't switch your weapon. |
 | Esc | Top left bar | Pause menu. |
 | Inv | Top left bar | Open your inventory. |
@@ -63,6 +65,10 @@ If you see the yellow message "Single-touch mode" at the top of the screen, step
 | Cam | Top left bar | Turn the Action camera on or off. |
 | F5 | Top left bar | Change perspective. Hidden while the Action camera is on. |
 | Gear | Top left bar | Open WynnMobile settings. |
+
+**Gyro aiming.** Like on a controller, turning or tilting the phone turns the camera a little, for precise aim on top of thumb dragging. It works in either landscape direction. In settings you can choose "always" or "while aiming" (only while a finger is on Attack, a spell or the look area), set the speed (default 1.5) and invert either axis. It is off in Action camera, where you aim by facing. It reads the phone's gyroscope directly, so you do not need Amethyst's own gyro setting (leave that off).
+
+**Aim outline.** The mob that is exactly in your aim gets a red outline, out to 40 blocks. The check stops at blocks the same way the crosshair does, so it never shows anything behind a wall, and it never moves your aim. Turn it off in settings with "Outline mob in aim".
 
 **Spell combos.** Most classes use these combos:
 
@@ -153,7 +159,7 @@ Build the mod:
 ./gradlew build
 ```
 
-The jar is written to `build/libs/wynnmobile-0.1.1.jar`.
+The jar is written to `build/libs/wynnmobile-0.2.0.jar`.
 
 Rebuild the native touch socket helper (aarch64, armv7, x86_64). No Android NDK is needed:
 

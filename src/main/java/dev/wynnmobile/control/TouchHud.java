@@ -131,6 +131,20 @@ public final class TouchHud {
 		persp.visible = () -> !ActionCamera.isEnabled();
 		persp.onPress = () -> Actions.tapKey(mc.options.keyTogglePerspective);
 
+		Control scrollUp = add(new Control("scroll_prev", 0.36f, "<"));
+		scrollUp.onPress = () -> Actions.scroll(1);
+		Control scrollDown = add(new Control("scroll_next", 0.36f, ">"));
+		scrollDown.onPress = () -> Actions.scroll(-1);
+
+		Control gyro = add(new Control("gyro", 0.45f, "Gyro"));
+		gyro.square = true;
+		gyro.visible = () -> dev.wynnmobile.Platform.isAndroid();
+		gyro.highlighted = () -> WMConfig.get().gyroEnabled && dev.wynnmobile.gyro.GyroAim.isAvailable();
+		gyro.onPress = () -> {
+			WMConfig.get().gyroEnabled = !WMConfig.get().gyroEnabled;
+			WMConfig.save();
+		};
+
 		Control settings = add(new Control("settings", 0.45f, "⚙"));
 		settings.square = true;
 		settings.onPress = () -> mc.setScreen(new SettingsScreen(null));
@@ -156,6 +170,9 @@ public final class TouchHud {
 			case "chat" -> frac(2.95f * u, 0.75f * u, w, h);
 			case "camera" -> frac(4.05f * u, 0.75f * u, w, h);
 			case "perspective" -> frac(5.15f * u, 0.75f * u, w, h);
+			case "scroll_prev" -> frac(w / 2f - 91 - 0.55f * u, h - 11, w, h);
+			case "scroll_next" -> frac(w / 2f + 91 + 0.55f * u, h - 11, w, h);
+			case "gyro" -> frac(7.35f * u, 0.75f * u, w, h);
 			case "settings" -> frac(6.25f * u, 0.75f * u, w, h);
 			case "joystick" -> frac(2.4f * u, h - 2.6f * u, w, h);
 			default -> new WMConfig.Placement(0.5f, 0.5f, 1f);
@@ -225,6 +242,7 @@ public final class TouchHud {
 		if (!inGame && !pointers.isEmpty()) clear();
 		SpellCaster.update();
 		SpellCaster.updateBuffered();
+		updateGyro(inGame);
 	}
 
 	/** Fallback single pointer from the (ungrabbed) mouse, used when multi-touch is unavailable. */
@@ -337,6 +355,27 @@ public final class TouchHud {
 			moveY = -dy;
 		}
 		sprint = len >= WMConfig.get().sprintThreshold;
+	}
+
+	private static void updateGyro(boolean inGame) {
+		Minecraft mc = Minecraft.getInstance();
+		WMConfig cfg = WMConfig.get();
+		boolean wanted = inGame && cfg.gyroEnabled && !ActionCamera.isActive();
+		dev.wynnmobile.gyro.GyroAim.setWanted(wanted);
+		if (!wanted) return;
+		float[] d = dev.wynnmobile.gyro.GyroAim.poll();
+		if (d == null || (d[0] == 0 && d[1] == 0)) return;
+		if (cfg.gyroOnlyWhileAiming && !isAiming()) return;
+		if (mc.player != null) mc.player.turn(d[0] / 0.15, d[1] / 0.15);
+	}
+
+	/** A finger is on Attack, a spell button or the look area. */
+	private static boolean isAiming() {
+		for (Pointer p : pointers.values()) {
+			if (p.owner == CAMERA) return true;
+			if (p.owner instanceof Control c && (c.id.equals("attack") || c.id.startsWith("spell"))) return true;
+		}
+		return false;
 	}
 
 	private static void turnCamera(float dx, float dy, float mult) {

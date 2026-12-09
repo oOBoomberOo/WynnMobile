@@ -111,3 +111,10 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 - Shortcuts for quests, the map and other Wynncraft menus.
 - Per-class layouts.
 - Better button art, and confirming the F key for abilities.
+
+## Added in 0.2
+
+- **Gyro aiming** (`gyro/GyroAim`, `src/main/native/wmgyro.c`). The helper uses the NDK sensor C API in `libandroid.so` (linked against a stub, resolved by Android at run time) and only copies raw gyroscope and accelerometer events to Java. Java keeps a smoothed "up" vector from the accelerometer. Yaw is the gyro rate about "up"; pitch is the rate about the screen's right axis (up x screen normal). This makes it work in both landscape directions without asking Android for the display rotation. A 0.015 rad/s dead zone hides drift. The maths is checked by `tools/testing/GyroAimTest.java`.
+- **Aim outline** (`target/AimOutline`, `GlowMixin`, `EntityColorMixin`). Each tick a ray from the eyes along the look direction is cut at the first block, then the first living, visible, non-player entity on it is outlined in red with the vanilla glow effect.
+- **Scroll arrows.** All in-game scrolling from the launcher is blocked (it came from two-finger touches and changed the slot). The < and > buttons send one real scroll notch through `MouseHandler.onScroll`, so anything that relies on scrolling, like Wynncraft's class selection, still works.
+- **Next button.** Holds sneak for 3 ticks to advance dialogue without toggling sneak.
