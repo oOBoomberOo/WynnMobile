@@ -45,6 +45,8 @@ public abstract class MouseHandlerMixin {
 	private void wynnmobile$onButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
 		if (window != minecraft.getWindow().handle() || !wynnmobile$inGame()) {
 			wynnmobile$mouseDown = false;
+			// Swallow the launcher's copy of the touch that just opened a menu from a HUD button.
+			if (minecraft.screen != null && WynnMobile.isActive() && System.currentTimeMillis() - TouchHud.screenOpenedAt < 400) ci.cancel();
 			return;
 		}
 		if (TouchHud.usesMouseFallback() && info.button() == 0) {

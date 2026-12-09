@@ -59,8 +59,11 @@ public class SettingsScreen extends Screen {
 		camera.rows.add(new Rows.Toggle("Invert look up/down", "Drag down to look up, like a flight stick.", () -> c.invertY, v -> c.invertY = v));
 
 		Tab controls = tab("Controls", Theme.ICON_CONTROLS);
-		controls.rows.add(new Rows.Choice("Touch controls", "Auto turns them on only when the game runs on Android.",
-			new String[] {"Auto", "On", "Off"}, () -> c.touchMode.ordinal(), i -> c.touchMode = WMConfig.Mode.values()[i]));
+		if (!Platform.isAndroid()) {
+			// On a phone the controls are always on (turning them off would also hide this menu).
+			controls.rows.add(new Rows.Choice("Touch controls", "Auto turns them on only when the game runs on Android. F8 toggles them.",
+				new String[] {"Auto", "On", "Off"}, () -> c.touchMode.ordinal(), i -> c.touchMode = WMConfig.Mode.values()[i]));
+		}
 		controls.rows.add(new Rows.Header("Movement"));
 		controls.rows.add(new Rows.Choice("Joystick area", "Where a thumb starts the joystick. Taps outside it reach the world (tap to face).",
 			new String[] {"Small", "Medium", "Large"}, () -> c.joystickZoneWidth < 0.35f ? 0 : c.joystickZoneWidth < 0.45f ? 1 : 2, i -> {
@@ -162,6 +165,8 @@ public class SettingsScreen extends Screen {
 
 	// ------------------------------------------------------------------ layout
 
+	private final long openedAt = System.currentTimeMillis();
+
 	@Override
 	protected void init() {
 		headerH = 26;
@@ -262,6 +267,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
 		double mx = e.x(), my = e.y();
+		if (System.currentTimeMillis() - openedAt < 300) return true; // the touch that opened this menu
 		if (Theme.inside(mx, my, doneX(), 4, 54, 18)) {
 			onClose();
 			return true;

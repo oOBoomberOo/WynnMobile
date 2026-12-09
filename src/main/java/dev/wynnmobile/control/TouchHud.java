@@ -37,6 +37,8 @@ public final class TouchHud {
 	private static WMConfig.Placement joyHome;
 
 	private static int attackTicks;
+	/** When a button opened a menu; mouse clicks right after are the same touch and are dropped. */
+	public static long screenOpenedAt;
 	private static boolean attackDragging, attackRepeating;
 	/** Holding Attack still this long starts repeated attacks. */
 	private static final long ATTACK_HOLD_MS = 250;
@@ -312,7 +314,10 @@ public final class TouchHud {
 			if (c.heldBy == null && c.isVisible() && c.contains(p.x, p.y)) {
 				p.owner = c;
 				c.heldBy = p;
+				var before = mc.screen;
 				c.onPress.run();
+				// The launcher also turns this touch into a mouse click; it must not land on the new menu.
+				if (mc.screen != before) screenOpenedAt = System.currentTimeMillis();
 				return;
 			}
 		}

@@ -43,6 +43,9 @@ public class WynnMobile implements ClientModInitializer {
 	public static boolean isActive() {
 		if (runtimeOverride != null) return runtimeOverride;
 		WMConfig.Mode mode = WMConfig.get().touchMode;
+		// On a phone, "off" would hide every button including the settings gear, with no keyboard
+		// to press F8. The mod is only installed there to be used, so it is always on.
+		if (Platform.isAndroid()) return true;
 		return mode == WMConfig.Mode.ON || (mode == WMConfig.Mode.AUTO && Platform.isAndroid());
 	}
 
