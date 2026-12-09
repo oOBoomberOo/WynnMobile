@@ -106,7 +106,7 @@ public class SettingsScreen extends Screen {
 				GyroAim.calibrateNow();
 				onClose();
 				minecraft.setScreen(null);
-			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid()));
+			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Header("Feedback"));
 		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
 			() -> c.aimOutline, v -> c.aimOutline = v));

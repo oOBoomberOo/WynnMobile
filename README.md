@@ -117,6 +117,10 @@ Tap the gear button in game to open the settings. Pages are on the left; every o
 
 Sliders can be dragged or nudged with - and +. Drag the list up and down to scroll.
 
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed (optional), the same settings open from **Mods > WynnMobile > configure** on the title screen.
+
+**Hiding Amethyst's own buttons.** A mod cannot switch them off, but you can do it once per profile: in Amethyst's control editor make an empty layout (delete every button) and save it, then pick that layout under the Wynncraft profile's control setting.
+
 Press **F8** to turn the touch controls on or off. This is handy on a PC, where the mouse acts as one finger for testing.
 
 All settings are saved in `config/wynnmobile.json`. You can edit this file by hand. Some options only live there, such as `sprintThreshold` and `attackAimSensitivity`.

@@ -5,11 +5,18 @@ plugins {
 // The name must contain "touchcontroller": Amethyst then opens its multi-touch channel automatically.
 base { archivesName = 'wynnmobile-touchcontroller' }
 
+repositories {
+	maven { name = "TerraformersMC"; url = "https://maven.terraformersmc.com/releases/" }
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Optional: Mod Menu opens our settings from the mods list. Not required at run time.
+	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {
