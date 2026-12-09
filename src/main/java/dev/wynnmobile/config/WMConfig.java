@@ -53,6 +53,9 @@ public final class WMConfig {
 	public float scale = 1.0f;
 	/** Push the joystick past this fraction of its radius to sprint. */
 	public float sprintThreshold = 0.9f;
+	/** The floating joystick only starts inside this bottom-left area (fractions of the screen). */
+	public float joystickZoneWidth = 0.4f;
+	public float joystickZoneHeight = 0.6f;
 	public Map<String, Placement> layout = new LinkedHashMap<>();
 
 	/** Centre (fractions of screen) and size (multiplier) of one control. */

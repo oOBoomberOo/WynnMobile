@@ -142,7 +142,8 @@ public final class ActionCamera {
 			Vec3 origin = Projection.cameraPos();
 			Vec3 end = origin.add(Projection.ray(sx, sy).scale(48));
 			HitResult hit = mc.level.clip(new ClipContext(origin, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-			target = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation().add(0, 1.0, 0);
+			// Face exactly the point that was tapped.
+			target = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
 		}
 		Vec3 d = target.subtract(p.getEyePosition());
 		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));

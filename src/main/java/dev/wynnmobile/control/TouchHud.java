@@ -284,10 +284,11 @@ public final class TouchHud {
 			}
 		}
 		// Joystick zone: left part of the screen
-		if (p.x < w * 0.42f && joyPointer == null) {
+		WMConfig cfg = WMConfig.get();
+		if (p.x < w * cfg.joystickZoneWidth && p.y > h * (1 - cfg.joystickZoneHeight) && joyPointer == null) {
 			p.owner = JOYSTICK;
 			joyPointer = p;
-			joyCx = Math.max(joyR, Math.min(w * 0.42f - joyR * 0.3f, p.x));
+			joyCx = Math.max(joyR, Math.min(w * cfg.joystickZoneWidth - joyR * 0.3f, p.x));
 			joyCy = Math.max(joyR, Math.min(h - joyR, p.y));
 			updateJoystick();
 			return;
@@ -320,6 +321,9 @@ public final class TouchHud {
 
 	private static void release(Pointer p) {
 		if (p.owner == JOYSTICK) {
+			// A quick tap on the joystick side is a tap on the world, not a move (things you want
+			// to face often end up on the left of the screen once the camera is turned).
+			if (p.isTap()) Targeting.tap(p.x, p.y);
 			joyPointer = null;
 			moveX = moveY = 0;
 			sprint = false;

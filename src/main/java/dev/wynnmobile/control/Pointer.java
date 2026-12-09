@@ -15,6 +15,6 @@ public final class Pointer {
 	}
 
 	public boolean isTap() {
-		return !moved && System.currentTimeMillis() - downAt < 300;
+		return !moved && System.currentTimeMillis() - downAt < 350;
 	}
 }

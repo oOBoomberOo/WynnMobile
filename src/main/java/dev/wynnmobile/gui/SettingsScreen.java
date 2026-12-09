@@ -65,6 +65,12 @@ public class SettingsScreen extends Screen {
 			c.gyroInvertY = (v & 2) != 0;
 		});
 		cycle(right, y, colW, () -> "Outline mob in aim: " + (c.aimOutline ? "on" : "off"), () -> c.aimOutline = !c.aimOutline);
+		y += row;
+		cycle(left, y, colW, () -> "Joystick area: " + (c.joystickZoneWidth < 0.35f ? "small" : c.joystickZoneWidth < 0.45f ? "medium" : "large"), () -> {
+			if (c.joystickZoneWidth < 0.35f) { c.joystickZoneWidth = 0.4f; c.joystickZoneHeight = 0.6f; }
+			else if (c.joystickZoneWidth < 0.45f) { c.joystickZoneWidth = 0.5f; c.joystickZoneHeight = 0.8f; }
+			else { c.joystickZoneWidth = 0.3f; c.joystickZoneHeight = 0.45f; }
+		});
 		y += row + 6;
 
 		addRenderableWidget(Button.builder(Component.literal("Edit button layout"), b -> minecraft.setScreen(new LayoutEditorScreen(this)))
