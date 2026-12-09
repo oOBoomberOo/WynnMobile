@@ -23,7 +23,7 @@ public final class ClassDetector {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return false;
 		ItemStack stack = mc.player.getMainHandItem();
-		if (stack == lastStack) return lastResult;
+		if (stack == lastStack && (mc.player.tickCount & 15) != 0) return lastResult;
 		lastStack = stack;
 		lastResult = detect(stack);
 		return lastResult;
@@ -32,14 +32,23 @@ public final class ClassDetector {
 	private static boolean detect(ItemStack stack) {
 		if (stack.isEmpty()) return false;
 		if (stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem) return true;
+		java.util.List<String> lines = new java.util.ArrayList<>();
 		ItemLore lore = stack.get(DataComponents.LORE);
-		if (lore != null) {
-			for (Component line : lore.lines()) {
-				String s = line.getString();
-				if (s.contains("Class Req")) return s.contains("Archer") || s.contains("Hunter");
-			}
+		if (lore != null) for (Component line : lore.lines()) lines.add(line.getString());
+		var model = stack.get(DataComponents.ITEM_MODEL);
+		Boolean r = WeaponText.isArcher(lines, model != null ? model.toString() : null, stack.getHoverName().getString());
+		if (r != null) {
+			lastKnownArcher = r;
+			return r;
 		}
-		String name = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
-		return name.contains("bow");
+		// Not a recognisable weapon (e.g. empty hand or a scroll): keep the last weapon's answer.
+		return lastKnownArcher;
+	}
+
+	private static boolean lastKnownArcher;
+
+	/** Forces a re-check, e.g. after the item's lore arrives. */
+	public static void invalidate() {
+		lastStack = ItemStack.EMPTY;
 	}
 }

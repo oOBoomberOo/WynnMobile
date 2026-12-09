@@ -24,7 +24,13 @@ public final class Actions {
 	public static void basicAttack() {
 		Minecraft mc = mc();
 		if (mc.player == null || mc.screen != null) return;
-		if (ClassDetector.isArcher()) useItem(); else ((MinecraftInvoker) mc).wynnmobile$startAttack();
+		// Archers attack with right click. Send the bare use-item packet (like Wynntils does) so the
+		// client does not start a vanilla "drink potion" animation on Wynncraft's potion-based weapons.
+		if (ClassDetector.isArcher()) {
+			spellRightClick();
+		} else {
+			((MinecraftInvoker) mc).wynnmobile$startAttack();
+		}
 	}
 
 	/** Vanilla right click on whatever the crosshair points at (NPCs, chests, items). */
