@@ -98,6 +98,13 @@ public final class WMConfig {
 		}
 		if (instance == null) instance = new WMConfig();
 		if (instance.layout == null) instance.layout = new LinkedHashMap<>();
+		// Keep hand-edited or older values inside the fair-play limits.
+		instance.actionDistance = Math.max(2f, Math.min(4f, instance.actionDistance));
+		instance.aimOutlineRange = Math.max(4f, Math.min(32f, instance.aimOutlineRange));
+		instance.actionPitch = Math.max(15f, Math.min(75f, instance.actionPitch));
+		instance.attackRepeatTicks = Math.max(2, Math.min(20, instance.attackRepeatTicks));
+		instance.leftClickDelayMs = Math.max(50, Math.min(300, instance.leftClickDelayMs));
+		instance.rightClickDelayMs = Math.max(50, Math.min(300, instance.rightClickDelayMs));
 	}
 
 	public static void save() {
