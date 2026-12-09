@@ -15,7 +15,6 @@ public final class GyroAim {
 	private static final int MAX = 256;
 	private static final float[] values = new float[MAX * 4];
 	private static final long[] times = new long[MAX];
-	private static final float DEADZONE = 0.015f; // rad/s, hides sensor drift
 
 	private enum State { UNTRIED, RUNNING, STOPPED, UNAVAILABLE }
 
@@ -68,14 +67,61 @@ public final class GyroAim {
 		for (int i = 0; i < n; i++) feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
 		WMConfig cfg = WMConfig.get();
 		float s = cfg.gyroSensitivity;
-		float[] out = {pendingYaw * s * (cfg.gyroInvertX ? -1 : 1), pendingPitch * s * (cfg.gyroInvertY ? -1 : 1)};
+		float yaw = Math.max(-30, Math.min(30, pendingYaw)), pitch = Math.max(-30, Math.min(30, pendingPitch));
+		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};
 		pendingYaw = pendingPitch = 0;
 		return out;
 	}
 
+	// ---- filtering. All rates in rad/s, device axes. ----
+	/** Below this (after bias removal) the gyro is ignored: hand tremor and sensor noise. */
+	private static final float DEAD = 0.03f;
+	/** Between DEAD and FULL the response ramps up smoothly instead of switching on. */
+	private static final float FULL = 0.09f;
+	/** Slow turns below this are averaged over a few samples to remove jitter. */
+	private static final float SMOOTH_BELOW = 0.35f;
+	/** Faster than this is treated as a jerk and capped (about 230 degrees per second). */
+	private static final float MAX_RATE = 4.0f;
+	/** Auto-calibration: the phone counts as still when readings stay this close for STILL_NS. */
+	private static final float STILL_SPREAD = 0.035f;
+	private static final float STILL_MAX = 0.12f;
+	/** Once a bias is known, a new still window may only move it this much (a slow, steady pan is not drift). */
+	private static final float BIAS_STEP = 0.04f;
+	private static final long STILL_NS = 800_000_000L;
+
+	private static boolean haveGravity;
+	private static float bx, by, bz; // gyro bias
+	private static boolean haveBias;
+	// stillness window
+	private static long winStart;
+	private static float wx, wy, wz, wMinX, wMaxX, wMinY, wMaxY, wMinZ, wMaxZ;
+	private static int wn;
+	// manual calibration
+	private static long calibrateUntil;
+	private static float cx, cy, cz;
+	private static int cn;
+	private static float smYaw, smPitch;
+
+	/** Hold the phone still (or lay it down) for about 1.5 s after calling this. */
+	public static void calibrateNow() {
+		if (state == State.UNAVAILABLE || (state == State.UNTRIED && !Platform.isAndroid())) return;
+		calibrateUntil = -1; // armed: starts at the next gyro event
+		armedAt = System.nanoTime();
+	}
+
+	private static long armedAt;
+
+	public static boolean isCalibrating() {
+		// Give up if no gyro data arrives (sensor missing or not started).
+		if (calibrateUntil == -1 && System.nanoTime() - armedAt > 3_000_000_000L && armedAt != 0) calibrateUntil = 0;
+		return calibrateUntil != 0;
+	}
+
 	/** Visible for tests. Feeds one raw sensor event. */
 	static void feed(int kind, float x, float y, float z, long ts) {
-		if (kind == 2) {
+		if (kind == 2 || kind == 3) {
+			if (kind == 3) haveGravity = true;
+			else if (haveGravity) return;
 			float len = (float) Math.sqrt(x * x + y * y + z * z);
 			if (len < 1e-3f) return;
 			x /= len; y /= len; z /= len;
@@ -83,7 +129,8 @@ public final class GyroAim {
 				ux = x; uy = y; uz = z;
 				haveUp = true;
 			} else {
-				float a = 0.1f;
+				// The gravity sensor is already steady; raw acceleration is shaken by every jerk.
+				float a = kind == 3 ? 0.3f : 0.02f;
 				ux += (x - ux) * a; uy += (y - uy) * a; uz += (z - uz) * a;
 			}
 			return;
@@ -96,6 +143,11 @@ public final class GyroAim {
 		float dt = (ts - lastGyroTs) / 1e9f;
 		lastGyroTs = ts;
 		if (dt <= 0 || dt > 0.1f) return;
+
+		updateBias(x, y, z, ts);
+		x -= bx; y -= by; z -= bz;
+		if (calibrateUntil != 0) return; // no turning while calibrating
+
 		float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
 		float nx = ux / ul, ny = uy / ul, nz = uz / ul;
 		// Yaw: rotation about world up. Counter-clockwise from above (positive) = turning left.
@@ -104,16 +156,85 @@ public final class GyroAim {
 		float rl = (float) Math.sqrt(nx * nx + ny * ny);
 		float pitchRate = 0;
 		if (rl > 0.25f) pitchRate = (x * ny - y * nx) / rl; // positive tips the view upward
-		if (Math.abs(yawRate) < DEADZONE) yawRate = 0;
-		if (Math.abs(pitchRate) < DEADZONE) pitchRate = 0;
+
+		float m = (float) Math.sqrt(yawRate * yawRate + pitchRate * pitchRate);
+		if (m > MAX_RATE) {
+			yawRate *= MAX_RATE / m;
+			pitchRate *= MAX_RATE / m;
+			m = MAX_RATE;
+		}
+		float gain = m <= DEAD ? 0 : m >= FULL ? 1 : (m - DEAD) / (FULL - DEAD);
+		yawRate *= gain;
+		pitchRate *= gain;
+		smYaw += (yawRate - smYaw) * 0.3f;
+		smPitch += (pitchRate - smPitch) * 0.3f;
+		if (m < SMOOTH_BELOW) {
+			yawRate = smYaw;
+			pitchRate = smPitch;
+		}
 		float deg = (float) Math.toDegrees(dt);
 		pendingYaw += -yawRate * deg;   // Minecraft yaw grows when turning right
 		pendingPitch += -pitchRate * deg; // Minecraft pitch grows when looking down
 	}
 
+	/** Learns the gyro's zero point whenever the phone is held still, so it does not drift. */
+	private static void updateBias(float x, float y, float z, long ts) {
+		if (calibrateUntil == -1) {
+			calibrateUntil = ts + 1_500_000_000L;
+			cx = cy = cz = 0;
+			cn = 0;
+		}
+		if (calibrateUntil > 0) {
+			cx += x; cy += y; cz += z; cn++;
+			if (ts >= calibrateUntil) {
+				if (cn > 0) {
+					bx = cx / cn; by = cy / cn; bz = cz / cn;
+					haveBias = true;
+				}
+				calibrateUntil = 0;
+				resetWindow(ts);
+			}
+			return;
+		}
+		float lim = haveBias ? BIAS_STEP : STILL_MAX;
+		boolean inRange = Math.abs(x - bx) < lim && Math.abs(y - by) < lim && Math.abs(z - bz) < lim;
+		if (wn == 0) resetWindow(ts);
+		wMinX = Math.min(wMinX, x); wMaxX = Math.max(wMaxX, x);
+		wMinY = Math.min(wMinY, y); wMaxY = Math.max(wMaxY, y);
+		wMinZ = Math.min(wMinZ, z); wMaxZ = Math.max(wMaxZ, z);
+		wx += x; wy += y; wz += z; wn++;
+		boolean steady = inRange && wMaxX - wMinX < STILL_SPREAD && wMaxY - wMinY < STILL_SPREAD && wMaxZ - wMinZ < STILL_SPREAD;
+		if (!steady) {
+			resetWindow(ts);
+			return;
+		}
+		if (ts - winStart >= STILL_NS) {
+			float mx = wx / wn, my = wy / wn, mz = wz / wn;
+			float a = haveBias ? 0.5f : 1f;
+			bx += (mx - bx) * a; by += (my - by) * a; bz += (mz - bz) * a;
+			haveBias = true;
+			resetWindow(ts);
+		}
+	}
+
+	private static void resetWindow(long ts) {
+		winStart = ts;
+		wx = wy = wz = 0;
+		wn = 0;
+		wMinX = wMinY = wMinZ = Float.MAX_VALUE;
+		wMaxX = wMaxY = wMaxZ = -Float.MAX_VALUE;
+	}
+
 	/** Visible for tests. */
 	static void resetForTest() {
 		haveUp = false;
+		haveGravity = false;
+		haveBias = false;
+		bx = by = bz = 0;
+		smYaw = smPitch = 0;
+		calibrateUntil = 0;
+		armedAt = 0;
+		wn = 0;
 		lastGyroTs = 0;
 		pendingYaw = pendingPitch = 0;
 		state = State.RUNNING;

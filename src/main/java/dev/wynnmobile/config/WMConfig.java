@@ -25,7 +25,8 @@ public final class WMConfig {
 	/** Multiplier for camera drag that starts on the attack button. */
 	public float attackAimSensitivity = 0.6f;
 	public boolean invertY = false;
-	public float actionDistance = 5.0f;
+	/** Capped at vanilla third-person distance (4 blocks); walls pull it in like F5. */
+	public float actionDistance = 4.0f;
 	public float actionPitch = 42f;
 	/** Pitch the character aims at in Action camera when you have not tapped a target. */
 	public float actionAimPitch = 8f;
@@ -35,20 +36,20 @@ public final class WMConfig {
 	/** Holding Attack keeps swinging (allowed by Wynncraft rule 2). */
 	public boolean holdToRepeatAttack = true;
 	public int attackRepeatTicks = 4;
-	/** Off by default: the player chose no targeting for v0.1. */
-	public boolean targetMarker = false;
 	public boolean haptics = true;
+	/** Show the Next (dialogue) button only while an NPC is talking. */
+	public boolean nextOnlyInDialogue = true;
 	/** Controller-style gyro aiming (Android only). */
 	public boolean gyroEnabled = true;
 	/** Only use the gyro while a finger is on Attack, a spell or the look area. */
 	public boolean gyroOnlyWhileAiming = false;
 	/** Camera degrees per degree the phone turns. */
-	public float gyroSensitivity = 1.5f;
+	public float gyroSensitivity = 1.0f;
 	public boolean gyroInvertX = false;
 	public boolean gyroInvertY = false;
 	/** Outline the mob that is directly in your aim (blocked by walls, like the crosshair). */
 	public boolean aimOutline = true;
-	public float aimOutlineRange = 40f;
+	public float aimOutlineRange = 32f;
 	public float opacity = 0.65f;
 	public float scale = 1.0f;
 	/** Push the joystick past this fraction of its radius to sprint. */
@@ -62,6 +63,8 @@ public final class WMConfig {
 	public static final class Placement {
 		public float x, y, size = 1f;
 		public boolean hidden;
+		/** Per-button opacity, or below 0 to follow the global setting. */
+		public float opacity = -1f;
 
 		public Placement() {}
 

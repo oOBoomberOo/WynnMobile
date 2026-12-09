@@ -16,7 +16,7 @@ WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-scr
 
 - **Floating joystick.** Put your thumb anywhere on the left part of the screen to walk. Push to the outer ring to sprint.
 - **Drag to look.** Drag on the right side of the screen to turn the camera.
-- **Big Attack button.** Tap to attack. Hold it to keep attacking. Archers attack with right click, and the mod switches for you.
+- **Big Attack button.** Tap to attack. Hold it still to keep attacking. Drag on it, or on the ring around it, to aim instead; a drag never attacks. Archers attack with right click, and the mod switches for you.
 - **Four spell buttons.** Each press casts one spell by sending its 3-click combo for you. One press is one spell.
 - **Action camera.** An optional fixed camera, like Minecraft Dungeons. Your character faces where you run.
 - **Contextual Use button.** It appears when you look at an NPC, a mob or a block with a menu (like a chest).
@@ -51,11 +51,11 @@ If you see the yellow message "Single-touch mode" at the top of the screen, step
 | --- | --- | --- |
 | Joystick | Bottom-left area (40% wide, 60% high by default; "Joystick area" in settings) | Walk. It appears where your thumb lands. Push to the outer ring to sprint. A quick tap there counts as a tap on the world instead. |
 | Look | Drag on the empty right side | Turn the camera. In Action camera it orbits the camera instead. |
-| Attack (big button) | Bottom right | Basic attack. Hold to keep attacking. Shows "L" or "R" for the click it uses. |
+| Attack (big button) | Bottom right | Tap: one attack (on release). Hold still: keeps attacking. Drag on it or the ring around it: turns the camera, no attack. Small wobbles still count as a tap. Shows "L" or "R" for the click it uses. |
 | Spell 1 to 4 | Around the Attack button | Casts one spell per press. The small label shows the combo, for example R-L-R. |
 | Jump | Next to the spells | Jump while held. |
 | Sneak | Bottom left | Tap to start sneaking, tap again to stop. |
-| Next (talk) | Right of the joystick | A quick sneak tap that advances NPC dialogue by one line. It never leaves you sneaking. |
+| Next (talk) | Right of the joystick | Shows only while an NPC is talking. A quick sneak tap that advances the dialogue by one line. It never leaves you sneaking. |
 | Use | Appears when needed | Right click on what you look at: NPCs, chests, menus. |
 | F | Above the spells | Presses the swap-hands key (F). Wynncraft uses it for some abilities. |
 | < and > | Either side of the hotbar | One scroll-wheel notch each. Use these wherever the game wants scrolling, such as Wynncraft's class selection. |
@@ -68,9 +68,9 @@ If you see the yellow message "Single-touch mode" at the top of the screen, step
 | F5 | Top left bar | Change perspective. Hidden while the Action camera is on. |
 | Gear | Top left bar | Open WynnMobile settings. |
 
-**Gyro aiming.** Like on a controller, turning or tilting the phone turns the camera a little, for precise aim on top of thumb dragging. It works in either landscape direction. In settings you can choose "always" or "while aiming" (only while a finger is on Attack, a spell or the look area), set the speed (default 1.5) and invert either axis. It is off in Action camera, where you aim by facing. It reads the phone's gyroscope directly, so you do not need Amethyst's own gyro setting (leave that off).
+**Gyro aiming.** Like on a controller, turning or tilting the phone turns the camera a little, for precise aim on top of thumb dragging. It works in either landscape direction. In settings you can choose "always" or "while aiming" (only while a finger is on Attack, a spell or the look area), set the speed (default 1.0) and invert either axis. It is off in Action camera, where you aim by facing. It reads the phone's gyroscope directly, so you do not need Amethyst's own gyro setting (leave that off). It learns the sensor's zero point whenever the phone is held still, ignores hand tremor, and caps sudden jerks. If the view still creeps, tap **Calibrate gyro** in settings and hold the phone still for 2 seconds.
 
-**Aim outline.** The mob that is exactly in your aim gets a red outline, out to 40 blocks. The check stops at blocks the same way the crosshair does, so it never shows anything behind a wall, and it never moves your aim. Turn it off in settings with "Outline mob in aim".
+**Aim outline.** The mob that is exactly in your aim gets a red outline, out to 32 blocks. The check stops at blocks the same way the crosshair does, so it never shows anything behind a wall, and it never moves your aim. Turn it off in settings with "Outline mob in aim".
 
 **Spell combos.** Most classes use these combos:
 
@@ -101,7 +101,8 @@ Tap **Cam** to switch on the Action camera. The camera stays behind and above yo
 - Drag on the empty right side to swing the camera around you.
 - Walls block the camera the same way as normal third-person view. It never shows you anything you could not see anyway.
 - During cutscenes the camera steps aside and lets the game take over. It comes back by itself afterwards.
-- On a horse or other mount it stays on and moves back a little.
+- On a horse or other mount it stays on.
+- It is never further away than normal third-person view (4 blocks).
 
 ## Settings
 
@@ -110,14 +111,18 @@ Tap the gear button in game to open the settings. You can change:
 - Touch controls: AUTO, ON or OFF. AUTO turns them on only on Android.
 - Camera: Free (drag to look) or Action (fixed).
 - Look speed and Invert look Y.
-- Button size and opacity.
+- Button size (50% to 200%) and button opacity (10% to 100%) for all buttons.
 - Class: AUTO, ARCHER or OTHER.
 - Spell click gap (time between the 3 clicks, default 100 ms).
-- Hold attack repeats, and how often (every 4 ticks by default).
-- Action camera distance (2 to 6 blocks, default 5).
+- Hold attack: how often holding Attack repeats (every 4 ticks by default), or no repeat.
+- Next button: only in dialogue (default) or always.
+- Action camera distance (2 to 4 blocks, default 4, the same as normal third-person view).
 - Vibration.
+- Gyro aim, gyro speed, gyro invert, and Calibrate gyro.
+- Outline mob in aim.
+- Joystick area.
 
-Tap **Edit button layout** to drag buttons to new places. Select a button to make it bigger, smaller or hidden. **Reset all** puts everything back.
+Tap **Edit button layout** to drag buttons to new places. Select a button to make it bigger, smaller, solider, clearer (its own opacity) or hidden. **Reset all** puts everything back.
 
 Press **F8** to turn the touch controls on or off. This is handy on a PC, where the mouse acts as one finger for testing.
 
@@ -137,7 +142,10 @@ WynnMobile is built to follow the [Wynncraft Game & Forum Rules](https://forums.
 - **Rule 1 (no unfair client advantage).** WynnMobile gives no advantage over a normal player:
   - There is no auto-aim. Your character only faces where you choose.
   - There is no enemy targeting. The code for it exists but is switched off on purpose.
-  - The Action camera is blocked by walls like normal third-person view. It never sees through walls.
+  - The Action camera is blocked by walls like normal third-person view and is never further away than it (4 blocks). It never sees through walls.
+  - The aim outline only marks the mob your crosshair is already on, stops at blocks like the crosshair, ignores invisible mobs and reaches 32 blocks. It is feedback, never aim help, and can be turned off.
+  - Gyro aim is just another way to turn the camera, like a controller's gyro. It never turns toward anything by itself.
+  - No setting can make spells loop, turn on targeting, or move the camera past vanilla limits. Hidden config values are clamped the same way.
 - Sprinting by pushing the joystick far is like a toggle-sprint. The rules do not mention toggle sprint.
 
 **Disclaimer.** WynnMobile is not made by, approved by, or connected to Wynncraft. You are responsible for how you play. If you are unsure whether something is allowed, ask the Wynncraft staff.

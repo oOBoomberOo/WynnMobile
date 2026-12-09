@@ -109,9 +109,12 @@ public final class ActionCamera {
 		}
 	}
 
+	/** Vanilla third-person camera distance. */
+	public static final float MAX_DISTANCE = 4f;
+
 	public static float distance() {
-		float d = Mth.clamp(WMConfig.get().actionDistance, 2f, 6f);
-		return isRidingMount() ? d + 1.5f : d;
+		// Never further than vanilla F5 (4 blocks), mounted or not, so it shows nothing F5 could not.
+		return Mth.clamp(WMConfig.get().actionDistance, 2f, MAX_DISTANCE);
 	}
 
 	public static void orbit(float dx, float dy) {

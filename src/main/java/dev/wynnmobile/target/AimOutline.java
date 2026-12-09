@@ -38,10 +38,10 @@ public final class AimOutline {
 			target = null;
 			return;
 		}
-		double range = Math.max(4, Math.min(64, cfg.aimOutlineRange));
+		double range = Math.max(4, Math.min(32, cfg.aimOutlineRange));
 		Vec3 eye = p.getEyePosition();
 		Vec3 end = eye.add(p.getViewVector(1f).scale(range));
-		HitResult block = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		HitResult block = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
 		if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
 		AABB area = p.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.0);
 		EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, eye, end, area, AimOutline::aimable, eye.distanceToSqr(end));

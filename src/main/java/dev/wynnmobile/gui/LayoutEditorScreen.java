@@ -25,9 +25,12 @@ public class LayoutEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		TouchHud.layout(width, height);
-		int bw = 52, y = height / 2 - 60, x = width / 2 - bw / 2;
+		int bw = 60, y = height / 2 - 82, x = width / 2 - bw / 2;
 		addRenderableWidget(Button.builder(Component.literal("Bigger"), b -> resize(0.1f)).bounds(x, y, bw, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Smaller"), b -> resize(-0.1f)).bounds(x, y + 22, bw, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("Solider"), b -> fade(0.1f)).bounds(x - bw / 2 - 1, y + 44, bw, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("Clearer"), b -> fade(-0.1f)).bounds(x + bw / 2 + 1, y + 44, bw, 20).build());
+		y += 22;
 		addRenderableWidget(Button.builder(Component.literal("Hide"), b -> toggleHidden()).bounds(x, y + 44, bw, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Reset all"), b -> {
 			TouchHud.resetLayout();
@@ -47,6 +50,14 @@ public class LayoutEditorScreen extends Screen {
 		WMConfig.Placement p = selectedPlacement();
 		if (p != null) p.size = Math.max(0.5f, Math.min(2.5f, p.size + d));
 		TouchHud.layout(width, height);
+	}
+
+	/** Per-button transparency; starts from the global opacity the first time. */
+	private void fade(float d) {
+		WMConfig.Placement p = selectedPlacement();
+		if (p == null) return;
+		float cur = p.opacity >= 0 ? p.opacity : WMConfig.get().opacity;
+		p.opacity = Math.max(0.1f, Math.min(1f, cur + d));
 	}
 
 	private void toggleHidden() {
@@ -109,13 +120,19 @@ public class LayoutEditorScreen extends Screen {
 			Draw.ring(g, jp.x * width, jp.y * height, jr, selectedJoystick ? 0xFFFFD54F : 0xAAFFFFFF);
 			Draw.label(g, "Move", jp.x * width, jp.y * height, 0xFFFFFFFF);
 		}
+		float global = WMConfig.get().opacity;
 		for (Control c : TouchHud.controls()) {
-			float a = c.placement.hidden ? 0.25f : 0.85f;
+			float own = c.placement.opacity >= 0 ? c.placement.opacity : global;
+			float a = c.placement.hidden ? Math.min(0.25f, own) : own;
 			c.render(g, a);
 			if (c == selected) Draw.ring(g, c.cx, c.cy, c.r + 3, 0xFFFFD54F);
 		}
 		super.render(g, mouseX, mouseY, partial);
-		g.drawCenteredString(font, "Drag controls to move them. Tap one to select it.", width / 2, 6, 0xFFFFFFFF);
+		WMConfig.Placement sp = selectedPlacement();
+		String info = sp == null ? "Drag controls to move them. Tap one to select it."
+			: String.format("Selected: size %d%%, opacity %d%%%s", Math.round(sp.size * 100),
+				Math.round((sp.opacity >= 0 ? sp.opacity : global) * 100), sp.opacity >= 0 ? "" : " (global)");
+		g.drawCenteredString(font, info, width / 2, 6, 0xFFFFFFFF);
 	}
 
 	@Override

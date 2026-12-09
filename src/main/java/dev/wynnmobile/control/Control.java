@@ -16,6 +16,8 @@ public class Control {
 	public int color = 0x2A2F3A;
 	public int accent = 0xFFFFFF;
 	public boolean square;
+	/** Touch area as a multiple of the drawn radius. */
+	public float touchScale = 1.15f;
 	public Runnable onPress = () -> {};
 	public Runnable onRelease = () -> {};
 	/** Called every client tick while held. */
@@ -49,7 +51,7 @@ public class Control {
 
 	public boolean contains(float x, float y) {
 		float dx = x - cx, dy = y - cy;
-		float rr = r * 1.15f; // slightly generous hit area for thumbs
+		float rr = r * touchScale; // generous hit area for thumbs
 		return dx * dx + dy * dy <= rr * rr;
 	}
 

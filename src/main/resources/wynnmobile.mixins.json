@@ -9,6 +9,7 @@
     "EntityColorMixin",
     "GameRendererInvoker",
     "GlowMixin",
+    "GuiMixin",
     "KeyMappingAccessor",
     "KeyboardInputMixin",
     "MinecraftInvoker",

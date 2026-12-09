@@ -35,8 +35,8 @@ public class SettingsScreen extends Screen {
 		number(left, y, colW, () -> String.format("Look speed: %.2f", c.lookSensitivity), d -> c.lookSensitivity = clamp(c.lookSensitivity + d * 0.05f, 0.1f, 2f));
 		cycle(right, y, colW, () -> "Invert look Y: " + (c.invertY ? "on" : "off"), () -> c.invertY = !c.invertY);
 		y += row;
-		number(left, y, colW, () -> String.format("Button size: %.2f", c.scale), d -> c.scale = clamp(c.scale + d * 0.05f, 0.6f, 1.6f));
-		number(right, y, colW, () -> String.format("Opacity: %.2f", c.opacity), d -> c.opacity = clamp(c.opacity + d * 0.05f, 0.2f, 1f));
+		number(left, y, colW, () -> String.format("Button size: %d%%", Math.round(c.scale * 100)), d -> c.scale = clamp(c.scale + d * 0.05f, 0.5f, 2f));
+		number(right, y, colW, () -> String.format("Button opacity: %d%%", Math.round(c.opacity * 100)), d -> c.opacity = clamp(c.opacity + d * 0.05f, 0.1f, 1f));
 		y += row;
 		cycle(left, y, colW, () -> "Class: " + c.classMode, () -> c.classMode = next(c.classMode));
 		number(right, y, colW, () -> "Spell click gap: " + c.leftClickDelayMs + "ms", d -> {
@@ -44,10 +44,19 @@ public class SettingsScreen extends Screen {
 			c.rightClickDelayMs = c.leftClickDelayMs;
 		});
 		y += row;
-		cycle(left, y, colW, () -> "Hold attack repeats: " + (c.holdToRepeatAttack ? "on" : "off"), () -> c.holdToRepeatAttack = !c.holdToRepeatAttack);
-		number(right, y, colW, () -> "Attack repeat: every " + c.attackRepeatTicks + " ticks", d -> c.attackRepeatTicks = (int) clamp(c.attackRepeatTicks + d, 2, 20));
+		// Holding Attack repeats it (allowed); "+" past 20 ticks turns repeating off.
+		number(left, y, colW, () -> c.holdToRepeatAttack ? "Hold attack: every " + c.attackRepeatTicks + " ticks" : "Hold attack: no repeat", d -> {
+			if (!c.holdToRepeatAttack) {
+				if (d < 0) { c.holdToRepeatAttack = true; c.attackRepeatTicks = 20; }
+			} else if (d > 0 && c.attackRepeatTicks >= 20) {
+				c.holdToRepeatAttack = false;
+			} else {
+				c.attackRepeatTicks = (int) clamp(c.attackRepeatTicks + d, 2, 20);
+			}
+		});
+		cycle(right, y, colW, () -> "Next button: " + (c.nextOnlyInDialogue ? "only in dialogue" : "always"), () -> c.nextOnlyInDialogue = !c.nextOnlyInDialogue);
 		y += row;
-		number(left, y, colW, () -> String.format("Action cam distance: %.1f", c.actionDistance), d -> c.actionDistance = clamp(c.actionDistance + d * 0.5f, 2f, 6f));
+		number(left, y, colW, () -> String.format("Action cam distance: %.1f", c.actionDistance), d -> c.actionDistance = clamp(c.actionDistance + d * 0.5f, 2f, dev.wynnmobile.camera.ActionCamera.MAX_DISTANCE));
 		cycle(right, y, colW, () -> "Vibration: " + (c.haptics ? "on" : "off"), () -> c.haptics = !c.haptics);
 		y += row;
 		cycle(left, y, colW, () -> "Gyro aim: " + (!c.gyroEnabled ? "off" : c.gyroOnlyWhileAiming ? "while aiming" : "always"), () -> {
@@ -71,6 +80,13 @@ public class SettingsScreen extends Screen {
 			else if (c.joystickZoneWidth < 0.45f) { c.joystickZoneWidth = 0.5f; c.joystickZoneHeight = 0.8f; }
 			else { c.joystickZoneWidth = 0.3f; c.joystickZoneHeight = 0.45f; }
 		});
+		addRenderableWidget(Button.builder(Component.literal("Calibrate gyro (hold still)"), b -> {
+			// Calibration runs in game, where the gyro is read; the HUD shows a "hold still" note.
+			WMConfig.save();
+			dev.wynnmobile.control.TouchHud.resetLayoutCache();
+			dev.wynnmobile.gyro.GyroAim.calibrateNow();
+			minecraft.setScreen(null);
+		}).bounds(right, y, colW, 20).build());
 		y += row + 6;
 
 		addRenderableWidget(Button.builder(Component.literal("Edit button layout"), b -> minecraft.setScreen(new LayoutEditorScreen(this)))

@@ -37,6 +37,14 @@ public final class TouchHud {
 	private static WMConfig.Placement joyHome;
 
 	private static int attackTicks;
+	private static boolean attackDragging, attackRepeating;
+	/** Holding Attack still this long starts repeated attacks. */
+	private static final long ATTACK_HOLD_MS = 250;
+
+	/** How far a finger may wobble on Attack and still count as a tap (GUI pixels). */
+	private static float attackJitter() {
+		return Math.max(6f, unit * 0.35f);
+	}
 
 	private TouchHud() {}
 
@@ -59,19 +67,43 @@ public final class TouchHud {
 		attack.color = 0x5A2A2A;
 		attack.accent = 0xFF8A80;
 		attack.subLabel = () -> dev.wynnmobile.combat.ClassDetector.isArcher() ? "R" : "L";
+		// Attack and the ring around it are also an aim pad:
+		//   tap (no drag) -> attack on release; hold still -> repeated attacks (if enabled);
+		//   drag past a small jitter margin -> turns the camera, and releasing does not attack.
+		attack.touchScale = 1.8f;
 		attack.onPress = () -> {
 			attackTicks = 0;
-			Actions.basicAttack();
+			attackDragging = false;
+			attackRepeating = false;
 		};
 		attack.whileHeld = () -> {
 			WMConfig cfg = WMConfig.get();
-			if (cfg.holdToRepeatAttack && ++attackTicks % Math.max(1, cfg.attackRepeatTicks) == 0) Actions.basicAttack();
+			Pointer p = attack.heldBy;
+			if (p == null || !cfg.holdToRepeatAttack) return;
+			if (!attackRepeating) {
+				if (attackDragging || System.currentTimeMillis() - p.downAt < ATTACK_HOLD_MS) return;
+				attackRepeating = true;
+				attackTicks = 0;
+				Actions.basicAttack();
+			} else if (++attackTicks % Math.max(1, cfg.attackRepeatTicks) == 0) {
+				Actions.basicAttack();
+			}
 		};
 		attack.onDrag = (p, dx, dy) -> {
+			if (!attackDragging) {
+				float mx = p.x - p.startX, my = p.y - p.startY;
+				if (mx * mx + my * my < attackJitter() * attackJitter()) return; // still a tap
+				attackDragging = true;
+				return; // turning starts with the next movement, so crossing the margin causes no jump
+			}
 			if (ActionCamera.isActive()) ActionCamera.aimFromDrag(p.x - p.startX, p.y - p.startY);
 			else turnCamera(dx, dy, WMConfig.get().attackAimSensitivity);
 		};
-		attack.onRelease = ActionCamera::stopAim;
+		attack.onRelease = () -> {
+			ActionCamera.stopAim();
+			if (!attackDragging && !attackRepeating) Actions.basicAttack();
+			attackDragging = attackRepeating = false;
+		};
 
 		for (int i = 0; i < 4; i++) {
 			final int spell = i;
@@ -104,6 +136,7 @@ public final class TouchHud {
 		next.color = 0x3A3420;
 		next.accent = 0xFFE082;
 		next.onPress = () -> sneakPulseTicks = 3;
+		next.visible = () -> !WMConfig.get().nextOnlyInDialogue || dev.wynnmobile.wynn.Dialogue.isActive();
 
 		Control special = add(new Control("special", 0.55f, "F"));
 		special.subLabel = () -> "ult";
@@ -364,11 +397,12 @@ public final class TouchHud {
 	private static void updateGyro(boolean inGame) {
 		Minecraft mc = Minecraft.getInstance();
 		WMConfig cfg = WMConfig.get();
-		boolean wanted = inGame && cfg.gyroEnabled && !ActionCamera.isActive();
+		boolean calibrating = dev.wynnmobile.gyro.GyroAim.isCalibrating();
+		boolean wanted = inGame && (calibrating || cfg.gyroEnabled && !ActionCamera.isActive());
 		dev.wynnmobile.gyro.GyroAim.setWanted(wanted);
 		if (!wanted) return;
 		float[] d = dev.wynnmobile.gyro.GyroAim.poll();
-		if (d == null || (d[0] == 0 && d[1] == 0)) return;
+		if (d == null || (d[0] == 0 && d[1] == 0) || calibrating || !cfg.gyroEnabled || ActionCamera.isActive()) return;
 		if (cfg.gyroOnlyWhileAiming && !isAiming()) return;
 		if (mc.player != null) mc.player.turn(d[0] / 0.15, d[1] / 0.15);
 	}
@@ -423,12 +457,13 @@ public final class TouchHud {
 		float w = g.guiWidth(), h = g.guiHeight();
 		if (w != lastW || h != lastH) layout(w, h);
 		float op = WMConfig.get().opacity;
+		float joyOp = joyHome != null && joyHome.opacity >= 0 ? joyHome.opacity : op;
 
 		Targeting.render(g);
 
 		// Joystick
 		boolean held = joyPointer != null;
-		float base = held ? op : op * 0.5f;
+		float base = held ? joyOp : joyOp * 0.5f;
 		Draw.disc(g, joyCx, joyCy, joyR, Draw.alpha(0x1E2230, base * 0.6f));
 		Draw.ring(g, joyCx, joyCy, joyR, Draw.alpha(sprint ? 0xFFD54F : 0xFFFFFF, base));
 		float kx = joyCx + moveX * joyR, ky = joyCy - moveY * joyR;
@@ -436,6 +471,10 @@ public final class TouchHud {
 		if (sprint) Draw.smallLabel(g, "SPRINT", joyCx, joyCy + joyR + 6, Draw.alpha(0xFFD54F, 1f));
 
 		renderControls(g, op);
+
+		if (dev.wynnmobile.gyro.GyroAim.isCalibrating()) {
+			Draw.label(g, "Hold the phone still: calibrating gyro", w / 2, h * 0.3f, 0xFFFFD54F);
+		}
 
 		if (usesMouseFallback() && dev.wynnmobile.Platform.isAndroid()) renderSingleTouchWarning(g, w);
 	}
@@ -460,7 +499,7 @@ public final class TouchHud {
 
 	public static void renderControls(GuiGraphics g, float opacity) {
 		for (Control c : controls()) {
-			if (c.isVisible()) c.render(g, opacity);
+			if (c.isVisible()) c.render(g, c.placement != null && c.placement.opacity >= 0 ? c.placement.opacity : opacity);
 		}
 	}
 }

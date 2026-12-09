@@ -36,10 +36,11 @@ ALooper *ALooper_prepare(int opts);
 
 #define TYPE_ACCEL 1
 #define TYPE_GYRO 4
+#define TYPE_GRAVITY 9
 #define BATCH 32
 
 static ASensorEventQueue *queue;
-static const ASensor *gyro, *accel;
+static const ASensor *gyro, *accel, *grav;
 static int enabled;
 
 /* Returns 1 when a gyroscope exists and is now enabled, 0 if there is none, negative on error. */
@@ -50,6 +51,7 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 		if (!m) return -1;
 		gyro = ASensorManager_getDefaultSensor(m, TYPE_GYRO);
 		accel = ASensorManager_getDefaultSensor(m, TYPE_ACCEL);
+		grav = ASensorManager_getDefaultSensor(m, TYPE_GRAVITY); /* fused, steady "down"; may be missing */
 		if (!gyro) return 0;
 		ALooper *looper = ALooper_prepare(1 /* ALOOPER_PREPARE_ALLOW_NON_CALLBACKS */);
 		queue = ASensorManager_createEventQueue(m, looper, 1, 0, 0);
@@ -58,7 +60,10 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 	if (!enabled) {
 		ASensorEventQueue_enableSensor(queue, gyro);
 		ASensorEventQueue_setEventRate(queue, gyro, periodUs);
-		if (accel) {
+		if (grav) {
+			ASensorEventQueue_enableSensor(queue, grav);
+			ASensorEventQueue_setEventRate(queue, grav, periodUs * 4);
+		} else if (accel) {
 			ASensorEventQueue_enableSensor(queue, accel);
 			ASensorEventQueue_setEventRate(queue, accel, periodUs * 2);
 		}
@@ -71,13 +76,14 @@ JNIEXPORT void JNICALL Java_dev_wynnmobile_gyro_NativeGyro_stop0(JNIEnv *env, jc
 	(void) env; (void) cls;
 	if (queue && enabled) {
 		ASensorEventQueue_disableSensor(queue, gyro);
-		if (accel) ASensorEventQueue_disableSensor(queue, accel);
+		if (grav) ASensorEventQueue_disableSensor(queue, grav);
+		else if (accel) ASensorEventQueue_disableSensor(queue, accel);
 		enabled = 0;
 	}
 }
 
 /*
- * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel;
+ * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity;
  * values[i*4+1..3] = x, y, z; times[i] = timestamp in ns. Returns the number copied.
  */
 JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jclass cls, jfloatArray values, jlongArray times, jint max) {
@@ -94,7 +100,7 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jc
 		if (n <= 0) break;
 		int k = 0;
 		for (long i = 0; i < n; i++) {
-			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : 0;
+			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : ev[i].type == TYPE_GRAVITY ? 3 : 0;
 			if (!kind) continue;
 			out[k * 4] = (float) kind;
 			out[k * 4 + 1] = ev[i].data[0];

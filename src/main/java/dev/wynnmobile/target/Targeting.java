@@ -19,6 +19,9 @@ import net.minecraft.world.phys.Vec3;
  * Entities you cannot see (no line of sight) are never shown.
  */
 public final class Targeting {
+	/** The target marker stays off: no targeting of any kind (user decision, fair play). */
+	private static final boolean MARKER_ENABLED = false;
+
 	private static final double AUTO_RANGE = 20, TAP_RANGE = 32;
 	private static LivingEntity tapped, auto;
 
@@ -29,7 +32,7 @@ public final class Targeting {
 	public static void tick() {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
-		if (player == null || !WMConfig.get().targetMarker) {
+		if (player == null || !MARKER_ENABLED) {
 			tapped = auto = null;
 			return;
 		}
@@ -59,7 +62,7 @@ public final class Targeting {
 		if (mc.player == null) return;
 		Projection.update();
 		if (ActionCamera.isActive()) ActionCamera.faceScreenPoint(sx, sy);
-		if (!WMConfig.get().targetMarker) return;
+		if (!MARKER_ENABLED) return;
 		tapped = pick(sx, sy);
 	}
 
