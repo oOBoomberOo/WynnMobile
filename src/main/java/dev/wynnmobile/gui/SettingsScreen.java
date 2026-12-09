@@ -59,11 +59,6 @@ public class SettingsScreen extends Screen {
 		camera.rows.add(new Rows.Toggle("Invert look up/down", "Drag down to look up, like a flight stick.", () -> c.invertY, v -> c.invertY = v));
 
 		Tab controls = tab("Controls", Theme.ICON_CONTROLS);
-		if (!Platform.isAndroid()) {
-			// On a phone the controls are always on (turning them off would also hide this menu).
-			controls.rows.add(new Rows.Choice("Touch controls", "Auto turns them on only when the game runs on Android. F8 toggles them.",
-				new String[] {"Auto", "On", "Off"}, () -> c.touchMode.ordinal(), i -> c.touchMode = WMConfig.Mode.values()[i]));
-		}
 		controls.rows.add(new Rows.Header("Movement"));
 		controls.rows.add(new Rows.Choice("Joystick area", "Where a thumb starts the joystick. Taps outside it reach the world (tap to face).",
 			new String[] {"Small", "Medium", "Large"}, () -> c.joystickZoneWidth < 0.35f ? 0 : c.joystickZoneWidth < 0.45f ? 1 : 2, i -> {

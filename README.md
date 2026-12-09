@@ -109,7 +109,7 @@ Tap **Cam** to switch on the Action camera. The camera stays behind and above yo
 Tap the gear button in game to open the settings. Pages are on the left; every option says what it does.
 
 - **Camera.** Pick **First person** or **Action camera**. Each card plays a short animation of how you move, look, aim and tap in that mode, with a list of the differences. Below: Action camera distance (2 to 4 blocks) and height angle, look speed, invert look.
-- **Controls.** Touch controls (Auto, On, Off), joystick area, how far to push to sprint, Next button (only in dialogue, or always), vibration.
+- **Controls.** Joystick area, how far to push to sprint, Next button (only in dialogue, or always), vibration.
 - **Combat.** Class (Auto, Archer, Other), hold Attack to keep attacking and how fast, aim speed when dragging on Attack, spell click gap.
 - **Aim & Gyro.** Gyro aiming (Off, When aiming, Always), gyro speed, invert axes, Calibrate gyro, outline mob in aim.
 - **Buttons.** A live preview, button size (50% to 200%) and opacity (10% to 100%), the layout editor and Reset layout. In the layout editor, select a button to make it bigger, smaller, solider, clearer (its own opacity) or hidden.
