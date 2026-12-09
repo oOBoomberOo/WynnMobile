@@ -2,7 +2,8 @@ plugins {
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
-base { archivesName = 'wynnmobile' }
+// The name must contain "touchcontroller": Amethyst then opens its multi-touch channel automatically.
+base { archivesName = 'wynnmobile-touchcontroller' }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

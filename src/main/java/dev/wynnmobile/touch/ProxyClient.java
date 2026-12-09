@@ -1,5 +1,6 @@
 package dev.wynnmobile.touch;
 
+import dev.wynnmobile.Platform;
 import dev.wynnmobile.WynnMobile;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class ProxyClient {
 	public static final int ADD_POINTER = 1, REMOVE_POINTER = 2, CLEAR_POINTER = 3, VIBRATE = 4,
 		CAPABILITY = 5, LARGE_MESSAGE = 6, KEYBOARD_SHOW = 8, INITIALIZE = 10;
+
+	/** Why multi-touch is not available, for the on-screen warning; null when fine. */
+	public static volatile String lastProblem = "Connecting to Amethyst's multi-touch channel...";
 
 	private final Queue<TouchEvent> events = new ConcurrentLinkedQueue<>();
 	private final Set<String> capabilities = Collections.synchronizedSet(new HashSet<>());
@@ -36,13 +40,22 @@ public final class ProxyClient {
 	/** Connects to Amethyst's socket named by TOUCH_CONTROLLER_PROXY_SOCKET. Returns null if unavailable. */
 	public static ProxyClient connectFromEnvironment() {
 		String name = System.getenv("TOUCH_CONTROLLER_PROXY_SOCKET");
-		if (name == null || name.isEmpty()) return null;
-		if (!NativeSocket.load()) return null;
+		if (name == null || name.isEmpty()) {
+			lastProblem = "Amethyst's multi-touch channel is off. Rename the mod jar so its name contains "
+				+ "'touchcontroller', or turn on Settings > Controls > Force enable TouchController, then restart the game.";
+			return null;
+		}
+		if (!NativeSocket.load()) {
+			lastProblem = "The multi-touch helper could not load on this device (" + Platform.nativeArch() + "). Please report this.";
+			return null;
+		}
 		int fd = NativeSocket.connect0(name.getBytes(StandardCharsets.UTF_8));
 		if (fd < 0) {
+			lastProblem = "Could not connect to Amethyst's multi-touch channel (error " + (-fd) + "). Is the TouchController mod also installed? Remove it.";
 			WynnMobile.LOGGER.warn("Could not connect to the launcher touch socket '{}' (errno {})", name, -fd);
 			return null;
 		}
+		lastProblem = null;
 		ProxyClient client = new ProxyClient(new Transport() {
 			public int read(byte[] b, int o, int l) { return NativeSocket.read0(fd, b, o, l); }
 			public int write(byte[] b, int o, int l) { return NativeSocket.write0(fd, b, o, l); }
@@ -137,6 +150,7 @@ public final class ProxyClient {
 
 	public void disconnect() {
 		if (!connected) return;
+		lastProblem = "Lost the connection to Amethyst's multi-touch channel. Reconnecting...";
 		connected = false;
 		transport.close();
 		events.add(new TouchEvent(TouchEvent.Type.CLEAR, 0, 0, 0));

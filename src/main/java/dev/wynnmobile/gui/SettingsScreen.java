@@ -106,7 +106,11 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
 		super.render(g, mouseX, mouseY, partial);
-		g.drawCenteredString(font, title, width / 2, 10, 0xFFFFFFFF);
+		g.drawCenteredString(font, title, width / 2, 6, 0xFFFFFFFF);
+		var proxy = dev.wynnmobile.WynnMobile.proxy();
+		boolean mt = proxy != null && proxy.isConnected();
+		String status = mt ? "\u00a7aMulti-touch: connected" : dev.wynnmobile.Platform.isAndroid() ? "\u00a7cMulti-touch: NOT connected (single-touch mode)" : "\u00a77Multi-touch: not on Android";
+		g.drawCenteredString(font, status, width / 2, height - 12, 0xFFFFFFFF);
 	}
 
 	@Override

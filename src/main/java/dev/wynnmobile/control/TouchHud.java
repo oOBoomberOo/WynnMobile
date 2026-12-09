@@ -433,8 +433,24 @@ public final class TouchHud {
 
 		renderControls(g, op);
 
-		if (usesMouseFallback() && dev.wynnmobile.Platform.isAndroid()) {
-			Draw.smallLabel(g, "Single-touch mode: enable 'Force enable TouchController' in Amethyst", w / 2, 4, 0xFFFFC107);
+		if (usesMouseFallback() && dev.wynnmobile.Platform.isAndroid()) renderSingleTouchWarning(g, w);
+	}
+
+	/** Big, readable banner: without multi-touch only one finger works at a time. */
+	private static void renderSingleTouchWarning(GuiGraphics g, float w) {
+		var font = Minecraft.getInstance().font;
+		String why = ProxyClient.lastProblem != null ? ProxyClient.lastProblem : "Multi-touch is not connected.";
+		var lines = font.split(net.minecraft.network.chat.Component.literal(why), (int) Math.min(w - 40, 360));
+		int boxW = (int) Math.min(w - 30, 370), lineH = 10;
+		int boxH = 16 + lines.size() * lineH + 4;
+		int x0 = (int) (w / 2 - boxW / 2), y0 = (int) (unit * 1.5f);
+		g.fill(x0, y0, x0 + boxW, y0 + boxH, 0xC0300000);
+		g.renderOutline(x0, y0, boxW, boxH, 0xFFFF5252);
+		g.drawCenteredString(font, "SINGLE-TOUCH MODE: only one finger works at a time", (int) (w / 2), y0 + 4, 0xFFFFD54F);
+		int y = y0 + 16;
+		for (var line : lines) {
+			g.drawString(font, line, x0 + 6, y, 0xFFFFFFFF, false);
+			y += lineH;
 		}
 	}
 
