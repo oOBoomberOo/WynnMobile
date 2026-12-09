@@ -126,3 +126,8 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 - **Dialogue detection** (`wynn/Dialogue`, `GuiMixin`). Wynncraft draws NPC dialogue in the action bar with fonts under `hud/dialogue/` (the same signal Wynntils' DialogueModel uses). The Next button shows while such a message was seen in the last 3 s.
 - **Per-button opacity** (`Placement.opacity`, layout editor Solider/Clearer).
 - **Rule caps.** Action camera distance is clamped to 2..4 blocks (vanilla third-person is 4), with no extra distance on mounts. Aim outline range is clamped to 32 and uses the crosshair's block shapes. The target marker is a compile-time constant set to off.
+
+## Added in 0.3.0
+
+- **Settings app** (`gui/SettingsScreen`, `Rows`, `Theme`, `CameraPicker`, `ButtonPreview`). Fully custom drawn, no vanilla widgets: header with multi-touch status and Done, tab sidebar, scrolling card list. Row types: Header, Text, Toggle (whole card is the hit area), Choice (segmented chips), Slider (drag the track or step with - / +), Action (button only, so a scroll drag cannot trigger it). A press that moves more than 5 px becomes a scroll and does not click.
+- **Camera picker.** Two cards with animated previews (three 2.2 s phases each: move, look/aim, attack/tap) drawn from fills and the HUD shape textures, clipped by nested scissors.

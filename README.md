@@ -106,23 +106,16 @@ Tap **Cam** to switch on the Action camera. The camera stays behind and above yo
 
 ## Settings
 
-Tap the gear button in game to open the settings. You can change:
+Tap the gear button in game to open the settings. Pages are on the left; every option says what it does.
 
-- Touch controls: AUTO, ON or OFF. AUTO turns them on only on Android.
-- Camera: Free (drag to look) or Action (fixed).
-- Look speed and Invert look Y.
-- Button size (50% to 200%) and button opacity (10% to 100%) for all buttons.
-- Class: AUTO, ARCHER or OTHER.
-- Spell click gap (time between the 3 clicks, default 100 ms).
-- Hold attack: how often holding Attack repeats (every 4 ticks by default), or no repeat.
-- Next button: only in dialogue (default) or always.
-- Action camera distance (2 to 4 blocks, default 4, the same as normal third-person view).
-- Vibration.
-- Gyro aim, gyro speed, gyro invert, and Calibrate gyro.
-- Outline mob in aim.
-- Joystick area.
+- **Camera.** Pick **First person** or **Action camera**. Each card plays a short animation of how you move, look, aim and tap in that mode, with a list of the differences. Below: Action camera distance (2 to 4 blocks) and height angle, look speed, invert look.
+- **Controls.** Touch controls (Auto, On, Off), joystick area, how far to push to sprint, Next button (only in dialogue, or always), vibration.
+- **Combat.** Class (Auto, Archer, Other), hold Attack to keep attacking and how fast, aim speed when dragging on Attack, spell click gap.
+- **Aim & Gyro.** Gyro aiming (Off, When aiming, Always), gyro speed, invert axes, Calibrate gyro, outline mob in aim.
+- **Buttons.** A live preview, button size (50% to 200%) and opacity (10% to 100%), the layout editor and Reset layout. In the layout editor, select a button to make it bigger, smaller, solider, clearer (its own opacity) or hidden.
+- **Fair play.** What the mod does and does not do under the Wynncraft rules.
 
-Tap **Edit button layout** to drag buttons to new places. Select a button to make it bigger, smaller, solider, clearer (its own opacity) or hidden. **Reset all** puts everything back.
+Sliders can be dragged or nudged with - and +. Drag the list up and down to scroll.
 
 Press **F8** to turn the touch controls on or off. This is handy on a PC, where the mouse acts as one finger for testing.
 
