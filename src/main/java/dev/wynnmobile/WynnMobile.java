@@ -1,0 +1,78 @@
+package dev.wynnmobile;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.wynnmobile.camera.ActionCamera;
+import dev.wynnmobile.config.WMConfig;
+import dev.wynnmobile.control.TouchHud;
+import dev.wynnmobile.gui.GuiHelpers;
+import dev.wynnmobile.target.Targeting;
+import dev.wynnmobile.touch.ProxyClient;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class WynnMobile implements ClientModInitializer {
+	public static final String MOD_ID = "wynnmobile";
+	public static final Logger LOGGER = LoggerFactory.getLogger("WynnMobile");
+
+	private static ProxyClient proxy;
+	private static long nextConnectAttempt;
+	private static Boolean runtimeOverride;
+	private static KeyMapping toggleKey;
+
+	@Override
+	public void onInitializeClient() {
+		WMConfig.load();
+		LOGGER.info("WynnMobile loaded (android={}, amethyst={}, touch active={})", Platform.isAndroid(), Platform.isAmethyst(), isActive());
+
+		toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.wynnmobile.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, KeyMapping.Category.MISC));
+
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "touch_controls"), (graphics, delta) -> TouchHud.render(graphics));
+		ClientTickEvents.END_CLIENT_TICK.register(WynnMobile::tick);
+		GuiHelpers.register();
+	}
+
+	/** Touch controls are on: forced on, or automatic and running on an Android launcher. */
+	public static boolean isActive() {
+		if (runtimeOverride != null) return runtimeOverride;
+		WMConfig.Mode mode = WMConfig.get().touchMode;
+		return mode == WMConfig.Mode.ON || (mode == WMConfig.Mode.AUTO && Platform.isAndroid());
+	}
+
+	public static ProxyClient proxy() {
+		return proxy;
+	}
+
+	private static void tick(Minecraft mc) {
+		while (toggleKey.consumeClick()) {
+			runtimeOverride = !isActive();
+			if (!runtimeOverride) {
+				TouchHud.clear();
+				if (mc.screen == null) mc.mouseHandler.grabMouse();
+			}
+		}
+
+		boolean active = isActive();
+		if (active) {
+			long now = System.currentTimeMillis();
+			if ((proxy == null || !proxy.isConnected()) && now >= nextConnectAttempt && Platform.isAndroid()) {
+				nextConnectAttempt = now + 10_000;
+				proxy = ProxyClient.connectFromEnvironment();
+				if (proxy != null) LOGGER.info("Connected to the launcher's multi-touch channel");
+			}
+			// Keep the cursor free in-game so the launcher sends absolute touches, not camera turns.
+			if (mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.releaseMouse();
+		}
+
+		TouchHud.tick();
+		ActionCamera.tick();
+		Targeting.tick();
+	}
+}

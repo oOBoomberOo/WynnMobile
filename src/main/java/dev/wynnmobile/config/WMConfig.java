@@ -1,0 +1,105 @@
+package dev.wynnmobile.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import dev.wynnmobile.WynnMobile;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** All user settings, saved as config/wynnmobile.json. */
+public final class WMConfig {
+	public enum Mode { AUTO, ON, OFF }
+	public enum CameraMode { FREE, ACTION }
+	public enum ClassMode { AUTO, ARCHER, OTHER }
+
+	/** AUTO enables touch controls only on Android launchers. */
+	public Mode touchMode = Mode.AUTO;
+	public CameraMode cameraMode = CameraMode.FREE;
+	/** Degrees of camera turn per GUI pixel dragged. */
+	public float lookSensitivity = 0.55f;
+	/** Multiplier for camera drag that starts on the attack button. */
+	public float attackAimSensitivity = 0.6f;
+	public boolean invertY = false;
+	public float actionDistance = 5.0f;
+	public float actionPitch = 42f;
+	/** Pitch the character aims at in Action camera when you have not tapped a target. */
+	public float actionAimPitch = 8f;
+	public int leftClickDelayMs = 100;
+	public int rightClickDelayMs = 100;
+	public ClassMode classMode = ClassMode.AUTO;
+	/** Holding Attack keeps swinging (allowed by Wynncraft rule 2). */
+	public boolean holdToRepeatAttack = true;
+	public int attackRepeatTicks = 4;
+	/** Off by default: the player chose no targeting for v0.1. */
+	public boolean targetMarker = false;
+	public boolean haptics = true;
+	public float opacity = 0.65f;
+	public float scale = 1.0f;
+	/** Push the joystick past this fraction of its radius to sprint. */
+	public float sprintThreshold = 0.9f;
+	public Map<String, Placement> layout = new LinkedHashMap<>();
+
+	/** Centre (fractions of screen) and size (multiplier) of one control. */
+	public static final class Placement {
+		public float x, y, size = 1f;
+		public boolean hidden;
+
+		public Placement() {}
+
+		public Placement(float x, float y, float size) {
+			this.x = x;
+			this.y = y;
+			this.size = size;
+		}
+	}
+
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static WMConfig instance;
+
+	public static WMConfig get() {
+		if (instance == null) load();
+		return instance;
+	}
+
+	private static Path path() {
+		return FabricLoader.getInstance().getConfigDir().resolve("wynnmobile.json");
+	}
+
+	public static void load() {
+		Path p = path();
+		if (Files.exists(p)) {
+			try (Reader r = Files.newBufferedReader(p)) {
+				instance = GSON.fromJson(r, WMConfig.class);
+			} catch (Exception e) {
+				WynnMobile.LOGGER.warn("Could not read {}, using defaults: {}", p, e.toString());
+			}
+		}
+		if (instance == null) instance = new WMConfig();
+		if (instance.layout == null) instance.layout = new LinkedHashMap<>();
+	}
+
+	public static void save() {
+		try {
+			Files.createDirectories(path().getParent());
+			try (Writer w = Files.newBufferedWriter(path())) {
+				GSON.toJson(get(), w);
+			}
+		} catch (Exception e) {
+			WynnMobile.LOGGER.warn("Could not save config: {}", e.toString());
+		}
+	}
+
+	public Placement placement(String id, Placement def) {
+		Placement p = layout.get(id);
+		if (p == null) {
+			p = new Placement(def.x, def.y, def.size);
+			layout.put(id, p);
+		}
+		return p;
+	}
+}

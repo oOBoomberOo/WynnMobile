@@ -1,0 +1,102 @@
+package dev.wynnmobile.gui;
+
+import dev.wynnmobile.config.WMConfig;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Touch-friendly settings: big buttons, values changed with - / + instead of fiddly sliders. */
+public class SettingsScreen extends Screen {
+	private final Screen parent;
+	private final List<Runnable> refreshers = new ArrayList<>();
+
+	public SettingsScreen(Screen parent) {
+		super(Component.literal("WynnMobile settings"));
+		this.parent = parent;
+	}
+
+	@Override
+	protected void init() {
+		refreshers.clear();
+		WMConfig c = WMConfig.get();
+		int colW = Math.min(200, (width - 30) / 2);
+		int left = width / 2 - colW - 5, right = width / 2 + 5;
+		int y = 28, row = 24;
+
+		cycle(left, y, colW, () -> "Touch controls: " + c.touchMode, () -> c.touchMode = next(c.touchMode));
+		cycle(right, y, colW, () -> "Camera: " + (c.cameraMode == WMConfig.CameraMode.ACTION ? "Action (fixed)" : "Free (drag)"),
+			() -> c.cameraMode = next(c.cameraMode));
+		y += row;
+		number(left, y, colW, () -> String.format("Look speed: %.2f", c.lookSensitivity), d -> c.lookSensitivity = clamp(c.lookSensitivity + d * 0.05f, 0.1f, 2f));
+		cycle(right, y, colW, () -> "Invert look Y: " + (c.invertY ? "on" : "off"), () -> c.invertY = !c.invertY);
+		y += row;
+		number(left, y, colW, () -> String.format("Button size: %.2f", c.scale), d -> c.scale = clamp(c.scale + d * 0.05f, 0.6f, 1.6f));
+		number(right, y, colW, () -> String.format("Opacity: %.2f", c.opacity), d -> c.opacity = clamp(c.opacity + d * 0.05f, 0.2f, 1f));
+		y += row;
+		cycle(left, y, colW, () -> "Class: " + c.classMode, () -> c.classMode = next(c.classMode));
+		number(right, y, colW, () -> "Spell click gap: " + c.leftClickDelayMs + "ms", d -> {
+			c.leftClickDelayMs = (int) clamp(c.leftClickDelayMs + d * 10, 50, 300);
+			c.rightClickDelayMs = c.leftClickDelayMs;
+		});
+		y += row;
+		cycle(left, y, colW, () -> "Hold attack repeats: " + (c.holdToRepeatAttack ? "on" : "off"), () -> c.holdToRepeatAttack = !c.holdToRepeatAttack);
+		number(right, y, colW, () -> "Attack repeat: every " + c.attackRepeatTicks + " ticks", d -> c.attackRepeatTicks = (int) clamp(c.attackRepeatTicks + d, 2, 20));
+		y += row;
+		number(left, y, colW, () -> String.format("Action cam distance: %.1f", c.actionDistance), d -> c.actionDistance = clamp(c.actionDistance + d * 0.5f, 2f, 6f));
+		cycle(right, y, colW, () -> "Vibration: " + (c.haptics ? "on" : "off"), () -> c.haptics = !c.haptics);
+		y += row + 6;
+
+		addRenderableWidget(Button.builder(Component.literal("Edit button layout"), b -> minecraft.setScreen(new LayoutEditorScreen(this)))
+			.bounds(left, y, colW, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(right, y, colW, 20).build());
+	}
+
+	private void cycle(int x, int y, int w, Supplier<String> label, Runnable action) {
+		Button b = Button.builder(Component.literal(label.get()), btn -> {
+			action.run();
+			btn.setMessage(Component.literal(label.get()));
+		}).bounds(x, y, w, 20).build();
+		addRenderableWidget(b);
+	}
+
+	private void number(int x, int y, int w, Supplier<String> label, Consumer<Integer> change) {
+		Button text = Button.builder(Component.literal(label.get()), btn -> {}).bounds(x + 24, y, w - 48, 20).build();
+		text.active = false;
+		addRenderableWidget(Button.builder(Component.literal("-"), btn -> {
+			change.accept(-1);
+			text.setMessage(Component.literal(label.get()));
+		}).bounds(x, y, 22, 20).build());
+		addRenderableWidget(text);
+		addRenderableWidget(Button.builder(Component.literal("+"), btn -> {
+			change.accept(1);
+			text.setMessage(Component.literal(label.get()));
+		}).bounds(x + w - 22, y, 22, 20).build());
+	}
+
+	private static float clamp(float v, float lo, float hi) {
+		return Math.max(lo, Math.min(hi, v));
+	}
+
+	private static <E extends Enum<E>> E next(E e) {
+		E[] all = e.getDeclaringClass().getEnumConstants();
+		return all[(e.ordinal() + 1) % all.length];
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+		super.render(g, mouseX, mouseY, partial);
+		g.drawCenteredString(font, title, width / 2, 10, 0xFFFFFFFF);
+	}
+
+	@Override
+	public void onClose() {
+		WMConfig.save();
+		dev.wynnmobile.control.TouchHud.resetLayoutCache();
+		minecraft.setScreen(parent);
+	}
+}

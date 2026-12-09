@@ -1,0 +1,191 @@
+package dev.wynnmobile.camera;
+
+import dev.wynnmobile.WynnMobile;
+import dev.wynnmobile.config.WMConfig;
+import dev.wynnmobile.control.TouchHud;
+import dev.wynnmobile.target.Projection;
+import java.util.ArrayDeque;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Fixed-angle "Action camera" (Dungeons style). The camera hovers behind and above the player at
+ * about vanilla third-person distance and is stopped by walls exactly like vanilla F5, so it never
+ * shows anything the player could not see. The player faces where they run, where they drag the
+ * attack button, or where they tap. It steps aside automatically when the server takes the camera
+ * (cutscenes, spectating, riding a non-mount entity) and comes back afterwards.
+ */
+public final class ActionCamera {
+	public static float camYaw, camPitch = 42;
+	private static boolean aiming, initialised, weChangedPerspective;
+	private static float aimYaw;
+	private static long faceUntil;
+	private static float facePitch;
+	private static CameraType savedType = CameraType.FIRST_PERSON;
+	private static final ArrayDeque<Long> forcedRotations = new ArrayDeque<>();
+	private static long cutsceneUntil;
+
+	private ActionCamera() {}
+
+	public static boolean isEnabled() {
+		return WynnMobile.isActive() && WMConfig.get().cameraMode == WMConfig.CameraMode.ACTION;
+	}
+
+	/** Enabled and not currently yielding to the server. */
+	public static boolean isActive() {
+		return isEnabled() && !shouldYield();
+	}
+
+	public static void toggle() {
+		WMConfig cfg = WMConfig.get();
+		cfg.cameraMode = cfg.cameraMode == WMConfig.CameraMode.ACTION ? WMConfig.CameraMode.FREE : WMConfig.CameraMode.ACTION;
+		WMConfig.save();
+		initialised = false;
+	}
+
+	/** True while the game, not the player, should control the camera. */
+	public static boolean shouldYield() {
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		if (p == null) return true;
+		if (mc.getCameraEntity() != p) return true; // spectating / server camera entity
+		if (p.isSpectator() || p.isSleeping()) return true;
+		if (p.isPassenger() && !isMount(p.getVehicle())) return true; // cutscene seat
+		return System.currentTimeMillis() < cutsceneUntil; // server is steering our rotation
+	}
+
+	public static boolean isRidingMount() {
+		LocalPlayer p = Minecraft.getInstance().player;
+		return p != null && p.isPassenger() && isMount(p.getVehicle());
+	}
+
+	private static boolean isMount(Entity v) {
+		if (v == null || v.isInvisible() || v instanceof ArmorStand) return false;
+		return v instanceof AbstractHorse || v instanceof LivingEntity;
+	}
+
+	/** Called when the server forces our rotation (teleports, cutscene camera pans). */
+	public static void onServerRotation() {
+		long now = System.currentTimeMillis();
+		forcedRotations.addLast(now);
+		while (!forcedRotations.isEmpty() && now - forcedRotations.peekFirst() > 1000) forcedRotations.removeFirst();
+		// One teleport is normal; a stream of forced rotations means a scripted camera.
+		if (forcedRotations.size() >= 3) cutsceneUntil = now + 1500;
+	}
+
+	/** Client tick: manage perspective switching. */
+	public static void tick() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		boolean active = isActive();
+		if (active) {
+			if (!initialised) {
+				camYaw = mc.player.getYRot();
+				camPitch = WMConfig.get().actionPitch;
+				initialised = true;
+			}
+			if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+				if (!weChangedPerspective) savedType = mc.options.getCameraType();
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				weChangedPerspective = true;
+			}
+		} else {
+			if (weChangedPerspective) {
+				mc.options.setCameraType(savedType);
+				weChangedPerspective = false;
+			}
+			aiming = false;
+			if (!isEnabled()) initialised = false;
+		}
+	}
+
+	public static float distance() {
+		float d = Mth.clamp(WMConfig.get().actionDistance, 2f, 6f);
+		return isRidingMount() ? d + 1.5f : d;
+	}
+
+	public static void orbit(float dx, float dy) {
+		float s = WMConfig.get().lookSensitivity;
+		camYaw += dx * s;
+		camPitch = Mth.clamp(camPitch + dy * s * 0.5f, 15f, 75f);
+	}
+
+	public static void aimFromDrag(float dx, float dy) {
+		if (dx * dx + dy * dy < 100) return;
+		aiming = true;
+		aimYaw = camYaw + (float) Math.toDegrees(Math.atan2(dx, -dy));
+	}
+
+	public static void stopAim() {
+		aiming = false;
+	}
+
+	/** Turn the player to face what was tapped. The player chose the point; nothing is automatic. */
+	public static void faceScreenPoint(float sx, float sy, LivingEntity entity) {
+		Minecraft mc = Minecraft.getInstance();
+		LocalPlayer p = mc.player;
+		if (p == null) return;
+		Vec3 target;
+		if (entity != null) {
+			target = entity.getBoundingBox().getCenter();
+		} else {
+			Vec3 origin = Projection.cameraPos();
+			Vec3 end = origin.add(Projection.ray(sx, sy).scale(48));
+			HitResult hit = mc.level.clip(new ClipContext(origin, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+			target = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation().add(0, 1.0, 0);
+		}
+		Vec3 d = target.subtract(p.getEyePosition());
+		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+		p.setYRot(yaw);
+		p.setYHeadRot(yaw);
+		p.setXRot(Mth.clamp(pitch, -90, 90));
+		facePitch = p.getXRot();
+		faceUntil = System.currentTimeMillis() + 2500;
+	}
+
+	/**
+	 * Converts the joystick into movement for the fixed camera and turns the player to face the
+	 * direction of travel (or the aim direction). Returns the vanilla move vector (x = left, y = forward).
+	 */
+	public static Vec2 movement(float jx, float jy) {
+		LocalPlayer p = Minecraft.getInstance().player;
+		float mag = Math.min(1f, (float) Math.sqrt(jx * jx + jy * jy));
+		long now = System.currentTimeMillis();
+		boolean recentlyFaced = now < faceUntil;
+		float pitch = recentlyFaced ? facePitch : WMConfig.get().actionAimPitch;
+		if (aiming) {
+			setFacing(p, aimYaw, WMConfig.get().actionAimPitch);
+		} else if (mag > 0) {
+			float moveYaw = camYaw + (float) Math.toDegrees(Math.atan2(jx, jy));
+			if (!recentlyFaced) setFacing(p, moveYaw, pitch);
+		}
+		if (mag == 0) return Vec2.ZERO;
+		float moveYaw = camYaw + (float) Math.toDegrees(Math.atan2(jx, jy));
+		float delta = (float) Math.toRadians(Mth.wrapDegrees(moveYaw - p.getYRot()));
+		return new Vec2((float) -Math.sin(delta) * mag, (float) Math.cos(delta) * mag);
+	}
+
+	private static void setFacing(LocalPlayer p, float yaw, float pitch) {
+		// Turn quickly but not instantly so it reads as a character turning, not a snap.
+		float current = p.getYRot();
+		float next = current + Mth.clamp(Mth.wrapDegrees(yaw - current), -60f, 60f);
+		p.setYRot(next);
+		p.setYHeadRot(next);
+		p.setXRot(pitch);
+	}
+
+	public static boolean sprintAllowed() {
+		return !aiming || Math.abs(TouchHud.moveX) < 0.4f;
+	}
+}

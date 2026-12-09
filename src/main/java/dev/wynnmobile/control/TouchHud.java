@@ -1,0 +1,397 @@
+package dev.wynnmobile.control;
+
+import dev.wynnmobile.Actions;
+import dev.wynnmobile.WynnMobile;
+import dev.wynnmobile.camera.ActionCamera;
+import dev.wynnmobile.combat.SpellCaster;
+import dev.wynnmobile.config.WMConfig;
+import dev.wynnmobile.gui.SettingsScreen;
+import dev.wynnmobile.target.Targeting;
+import dev.wynnmobile.touch.ProxyClient;
+import dev.wynnmobile.touch.TouchEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+
+/** Owns every on-screen control and routes fingers to them. */
+public final class TouchHud {
+	private static final Object JOYSTICK = new Object(), CAMERA = new Object(), HOTBAR = new Object(), IGNORED = new Object();
+
+	private static final Map<Integer, Pointer> pointers = new HashMap<>();
+	private static final List<Control> controls = new ArrayList<>();
+	private static float lastW = -1, lastH = -1;
+	public static float unit = 20;
+
+	// Joystick state, read by the movement mixin.
+	public static float moveX, moveY; // -1..1, +y = forward
+	public static boolean sprint, jumpHeld, sneakToggled;
+	private static Pointer joyPointer;
+	private static float joyCx, joyCy, joyR;
+	private static WMConfig.Placement joyHome;
+
+	private static int attackTicks;
+
+	private TouchHud() {}
+
+	// ---------------------------------------------------------------- setup
+
+	public static List<Control> controls() {
+		if (controls.isEmpty()) build();
+		return controls;
+	}
+
+	private static Control add(Control c) {
+		controls.add(c);
+		return c;
+	}
+
+	private static void build() {
+		Minecraft mc = Minecraft.getInstance();
+
+		Control attack = add(new Control("attack", 1.25f, "Attack"));
+		attack.color = 0x5A2A2A;
+		attack.accent = 0xFF8A80;
+		attack.subLabel = () -> dev.wynnmobile.combat.ClassDetector.isArcher() ? "R" : "L";
+		attack.onPress = () -> {
+			attackTicks = 0;
+			Actions.basicAttack();
+		};
+		attack.whileHeld = () -> {
+			WMConfig cfg = WMConfig.get();
+			if (cfg.holdToRepeatAttack && ++attackTicks % Math.max(1, cfg.attackRepeatTicks) == 0) Actions.basicAttack();
+		};
+		attack.onDrag = (p, dx, dy) -> {
+			if (ActionCamera.isActive()) ActionCamera.aimFromDrag(p.x - p.startX, p.y - p.startY);
+			else turnCamera(dx, dy, WMConfig.get().attackAimSensitivity);
+		};
+		attack.onRelease = ActionCamera::stopAim;
+
+		for (int i = 0; i < 4; i++) {
+			final int spell = i;
+			Control s = add(new Control("spell" + (i + 1), 0.72f, String.valueOf(i + 1)));
+			s.color = 0x23324F;
+			s.accent = 0x8AB4FF;
+			s.subLabel = () -> SpellCaster.comboLabel(spell);
+			s.onPress = () -> SpellCaster.press(spell);
+			s.onDrag = (p, dx, dy) -> {
+				if (!ActionCamera.isActive()) turnCamera(dx, dy, WMConfig.get().attackAimSensitivity);
+			};
+		}
+
+		Control jump = add(new Control("jump", 0.8f, "Jump"));
+		jump.onPress = () -> jumpHeld = true;
+		jump.onRelease = () -> jumpHeld = false;
+
+		Control use = add(new Control("interact", 0.72f, "Use"));
+		use.color = 0x2C4A2C;
+		use.accent = 0x9CE29C;
+		use.visible = TouchHud::canInteract;
+		use.onPress = Actions::useItem;
+
+		Control sneak = add(new Control("sneak", 0.6f, "Sneak"));
+		sneak.highlighted = () -> sneakToggled;
+		sneak.onPress = () -> sneakToggled = !sneakToggled;
+
+		Control special = add(new Control("special", 0.55f, "F"));
+		special.subLabel = () -> "ult";
+		special.onPress = () -> Actions.tapKey(mc.options.keySwapOffhand);
+
+		Control esc = add(new Control("menu", 0.45f, "Esc"));
+		esc.square = true;
+		esc.onPress = () -> mc.pauseGame(false);
+
+		Control inv = add(new Control("inventory", 0.45f, "Inv"));
+		inv.square = true;
+		inv.onPress = () -> Actions.tapKey(mc.options.keyInventory);
+
+		Control chat = add(new Control("chat", 0.45f, "Chat"));
+		chat.square = true;
+		chat.onPress = () -> Actions.tapKey(mc.options.keyChat);
+
+		Control cam = add(new Control("camera", 0.45f, "Cam"));
+		cam.square = true;
+		cam.highlighted = ActionCamera::isEnabled;
+		cam.onPress = ActionCamera::toggle;
+
+		Control persp = add(new Control("perspective", 0.45f, "F5"));
+		persp.square = true;
+		persp.visible = () -> !ActionCamera.isEnabled();
+		persp.onPress = () -> Actions.tapKey(mc.options.keyTogglePerspective);
+
+		Control settings = add(new Control("settings", 0.45f, "⚙"));
+		settings.square = true;
+		settings.onPress = () -> mc.setScreen(new SettingsScreen(null));
+	}
+
+	/** Default positions, expressed relative to screen corners in layout units. */
+	private static WMConfig.Placement defaultPlacement(String id, float w, float h, float u) {
+		float ax = w - 2.0f * u, ay = h - 2.0f * u; // attack centre
+		float sr = 2.75f * u;
+		return switch (id) {
+			case "attack" -> frac(ax, ay, w, h);
+			case "spell1" -> polar(ax, ay, sr, 196, w, h);
+			case "spell2" -> polar(ax, ay, sr, 164, w, h);
+			case "spell3" -> polar(ax, ay, sr, 132, w, h);
+			case "spell4" -> polar(ax, ay, sr, 100, w, h);
+			case "jump" -> polar(ax, ay, sr, 66, w, h);
+			case "interact" -> frac(ax - 4.9f * u, ay + 0.9f * u, w, h);
+			case "special" -> frac(w - 0.8f * u, ay - 4.6f * u, w, h);
+			case "sneak" -> frac(4.4f * u, h - 1.0f * u, w, h);
+			case "menu" -> frac(0.75f * u, 0.75f * u, w, h);
+			case "inventory" -> frac(1.85f * u, 0.75f * u, w, h);
+			case "chat" -> frac(2.95f * u, 0.75f * u, w, h);
+			case "camera" -> frac(4.05f * u, 0.75f * u, w, h);
+			case "perspective" -> frac(5.15f * u, 0.75f * u, w, h);
+			case "settings" -> frac(6.25f * u, 0.75f * u, w, h);
+			case "joystick" -> frac(2.4f * u, h - 2.6f * u, w, h);
+			default -> new WMConfig.Placement(0.5f, 0.5f, 1f);
+		};
+	}
+
+	private static WMConfig.Placement frac(float x, float y, float w, float h) {
+		return new WMConfig.Placement(x / w, y / h, 1f);
+	}
+
+	private static WMConfig.Placement polar(float cx, float cy, float r, float deg, float w, float h) {
+		double a = Math.toRadians(deg);
+		return frac(cx + (float) (Math.cos(a) * r), cy - (float) (Math.sin(a) * r), w, h);
+	}
+
+	public static void layout(float w, float h) {
+		WMConfig cfg = WMConfig.get();
+		unit = Math.min(w, h) / 9f * cfg.scale;
+		for (Control c : controls()) {
+			c.placement = cfg.placement(c.id, defaultPlacement(c.id, w, h, unit));
+			c.layout(w, h, unit);
+		}
+		joyHome = cfg.placement("joystick", defaultPlacement("joystick", w, h, unit));
+		joyR = 1.35f * unit * joyHome.size;
+		if (joyPointer == null) {
+			joyCx = joyHome.x * w;
+			joyCy = joyHome.y * h;
+		}
+		lastW = w;
+		lastH = h;
+	}
+
+	/** Forget saved positions so defaults apply again. */
+	public static void resetLayout() {
+		WMConfig.get().layout.clear();
+		lastW = -1;
+	}
+
+	public static WMConfig.Placement joystickPlacement() { return joyHome; }
+
+	/** Re-read sizes and positions on the next frame (after settings change). */
+	public static void resetLayoutCache() {
+		lastW = -1;
+	}
+
+	// ---------------------------------------------------------------- input
+
+	/** Called once per frame before the world renders. */
+	public static void frame() {
+		Minecraft mc = Minecraft.getInstance();
+		ProxyClient proxy = WynnMobile.proxy();
+		boolean inGame = WynnMobile.isActive() && mc.screen == null && mc.player != null && mc.getOverlay() == null;
+		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+		if (w != lastW || h != lastH) layout(w, h);
+
+		if (proxy != null) {
+			TouchEvent e;
+			while ((e = proxy.events().poll()) != null) {
+				if (!inGame) continue;
+				switch (e.type()) {
+					case DOWN_OR_MOVE -> pointer(e.id(), e.x() * w, e.y() * h);
+					case UP -> up(e.id());
+					case CLEAR -> clear();
+				}
+			}
+		}
+		if (!inGame && !pointers.isEmpty()) clear();
+		SpellCaster.update();
+		SpellCaster.updateBuffered();
+	}
+
+	/** Fallback single pointer from the (ungrabbed) mouse, used when multi-touch is unavailable. */
+	public static final int MOUSE_ID = -1;
+
+	public static boolean usesMouseFallback() {
+		ProxyClient proxy = WynnMobile.proxy();
+		return proxy == null || !proxy.isConnected();
+	}
+
+	public static void pointer(int id, float x, float y) {
+		Pointer p = pointers.get(id);
+		if (p == null) {
+			p = new Pointer(id, x, y);
+			pointers.put(id, p);
+			down(p);
+		} else {
+			move(p, x, y);
+		}
+	}
+
+	private static void down(Pointer p) {
+		Minecraft mc = Minecraft.getInstance();
+		// Hotbar
+		float w = lastW, h = lastH;
+		if (p.y >= h - 23 && Math.abs(p.x - w / 2) <= 91) {
+			p.owner = HOTBAR;
+			Actions.selectHotbar((int) ((p.x - (w / 2 - 91)) / 20));
+			return;
+		}
+		// Buttons (topmost = last drawn)
+		for (int i = controls.size() - 1; i >= 0; i--) {
+			Control c = controls.get(i);
+			if (c.heldBy == null && c.isVisible() && c.contains(p.x, p.y)) {
+				p.owner = c;
+				c.heldBy = p;
+				c.onPress.run();
+				return;
+			}
+		}
+		// Joystick zone: left part of the screen
+		if (p.x < w * 0.42f && joyPointer == null) {
+			p.owner = JOYSTICK;
+			joyPointer = p;
+			joyCx = Math.max(joyR, Math.min(w * 0.42f - joyR * 0.3f, p.x));
+			joyCy = Math.max(joyR, Math.min(h - joyR, p.y));
+			updateJoystick();
+			return;
+		}
+		p.owner = mc.player != null ? CAMERA : IGNORED;
+	}
+
+	private static void move(Pointer p, float x, float y) {
+		float dx = x - p.x, dy = y - p.y;
+		p.lastX = p.x;
+		p.lastY = p.y;
+		p.x = x;
+		p.y = y;
+		if (Math.abs(x - p.startX) + Math.abs(y - p.startY) > 6) p.moved = true;
+		if (p.owner == JOYSTICK) {
+			updateJoystick();
+		} else if (p.owner == CAMERA) {
+			if (ActionCamera.isActive()) ActionCamera.orbit(dx, dy);
+			else turnCamera(dx, dy, 1f);
+		} else if (p.owner instanceof Control c && c.onDrag != null) {
+			c.onDrag.drag(p, dx, dy);
+		}
+	}
+
+	public static void up(int id) {
+		Pointer p = pointers.remove(id);
+		if (p == null) return;
+		release(p);
+	}
+
+	private static void release(Pointer p) {
+		if (p.owner == JOYSTICK) {
+			joyPointer = null;
+			moveX = moveY = 0;
+			sprint = false;
+			if (joyHome != null) {
+				joyCx = joyHome.x * lastW;
+				joyCy = joyHome.y * lastH;
+			}
+		} else if (p.owner == CAMERA) {
+			if (p.isTap()) Targeting.tap(p.x, p.y);
+		} else if (p.owner instanceof Control c) {
+			c.heldBy = null;
+			c.onRelease.run();
+		}
+	}
+
+	public static void clear() {
+		for (Pointer p : new ArrayList<>(pointers.values())) release(p);
+		pointers.clear();
+	}
+
+	private static void updateJoystick() {
+		Pointer p = joyPointer;
+		float dx = (p.x - joyCx) / joyR, dy = (p.y - joyCy) / joyR;
+		float len = (float) Math.sqrt(dx * dx + dy * dy);
+		if (len > 1) {
+			dx /= len;
+			dy /= len;
+		}
+		if (len < 0.12f) {
+			moveX = moveY = 0;
+		} else {
+			moveX = dx;
+			moveY = -dy;
+		}
+		sprint = len >= WMConfig.get().sprintThreshold;
+	}
+
+	private static void turnCamera(float dx, float dy, float mult) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		WMConfig cfg = WMConfig.get();
+		float s = cfg.lookSensitivity * mult;
+		// Entity.turn scales its arguments by 0.15
+		mc.player.turn(dx * s / 0.15, (cfg.invertY ? -dy : dy) * s / 0.15);
+	}
+
+	private static boolean canInteract() {
+		Minecraft mc = Minecraft.getInstance();
+		HitResult hit = mc.hitResult;
+		if (hit == null || mc.level == null) return false;
+		if (hit.getType() == HitResult.Type.ENTITY) return true;
+		if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) {
+			return mc.level.getBlockEntity(b.getBlockPos()) != null
+				|| mc.level.getBlockState(b.getBlockPos()).getMenuProvider(mc.level, b.getBlockPos()) != null;
+		}
+		return false;
+	}
+
+	/** Called every client tick. */
+	public static void tick() {
+		for (Control c : controls()) {
+			if (c.heldBy != null) c.whileHeld.run();
+		}
+		if (!WynnMobile.isActive()) {
+			sneakToggled = false;
+			jumpHeld = false;
+		}
+	}
+
+	// ---------------------------------------------------------------- render
+
+	public static void render(GuiGraphics g) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!WynnMobile.isActive() || mc.screen != null || mc.options.hideGui || mc.player == null) return;
+		float w = g.guiWidth(), h = g.guiHeight();
+		if (w != lastW || h != lastH) layout(w, h);
+		float op = WMConfig.get().opacity;
+
+		Targeting.render(g);
+
+		// Joystick
+		boolean held = joyPointer != null;
+		float base = held ? op : op * 0.5f;
+		Draw.disc(g, joyCx, joyCy, joyR, Draw.alpha(0x1E2230, base * 0.6f));
+		Draw.ring(g, joyCx, joyCy, joyR, Draw.alpha(sprint ? 0xFFD54F : 0xFFFFFF, base));
+		float kx = joyCx + moveX * joyR, ky = joyCy - moveY * joyR;
+		Draw.disc(g, kx, ky, joyR * 0.42f, Draw.alpha(sprint ? 0xFFD54F : 0xDDE3F0, Math.min(1f, base + 0.2f)));
+		if (sprint) Draw.smallLabel(g, "SPRINT", joyCx, joyCy + joyR + 6, Draw.alpha(0xFFD54F, 1f));
+
+		renderControls(g, op);
+
+		if (usesMouseFallback() && dev.wynnmobile.Platform.isAndroid()) {
+			Draw.smallLabel(g, "Single-touch mode: enable 'Force enable TouchController' in Amethyst", w / 2, 4, 0xFFFFC107);
+		}
+	}
+
+	public static void renderControls(GuiGraphics g, float opacity) {
+		for (Control c : controls()) {
+			if (c.isVisible()) c.render(g, opacity);
+		}
+	}
+}

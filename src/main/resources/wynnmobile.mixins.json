@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "dev.wynnmobile.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "ClientPacketListenerMixin",
+    "ContainerScreenInvoker",
+    "GameRendererInvoker",
+    "KeyboardInputMixin",
+    "KeyMappingAccessor",
+    "MinecraftInvoker",
+    "MouseHandlerMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "wynnmobile",
+  "version": "${version}",
+  "name": "WynnMobile",
+  "description": "Touch controls built for playing Wynncraft on Android (Amethyst Launcher).",
+  "authors": ["boomber-ldz"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.wynnmobile.WynnMobile"] },
+  "mixins": ["wynnmobile.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "fabric-api": "*", "java": ">=21" }
+}
