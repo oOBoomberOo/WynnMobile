@@ -130,21 +130,24 @@ public final class ActionCamera {
 		aiming = false;
 	}
 
-	/** Turn the player to face what was tapped. The player chose the point; nothing is automatic. */
-	public static void faceScreenPoint(float sx, float sy, LivingEntity entity) {
+	/**
+	 * Turn the player once toward the exact point under the finger. There is no snapping: if the
+	 * ray under the finger misses a mob by a pixel, the player faces the ground behind it. Nothing
+	 * here follows a target afterwards.
+	 */
+	public static void faceScreenPoint(float sx, float sy) {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
 		if (p == null) return;
-		Vec3 target;
-		if (entity != null) {
-			target = entity.getBoundingBox().getCenter();
-		} else {
-			Vec3 origin = Projection.cameraPos();
-			Vec3 end = origin.add(Projection.ray(sx, sy).scale(48));
-			HitResult hit = mc.level.clip(new ClipContext(origin, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-			// Face exactly the point that was tapped.
-			target = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
-		}
+		Vec3 origin = Projection.cameraPos();
+		Vec3 end = origin.add(Projection.ray(sx, sy).scale(48));
+		HitResult hit = mc.level.clip(new ClipContext(origin, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+		Vec3 target = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
+		// An entity in front of that block, hit exactly by the same ray (its own box, not enlarged).
+		var entityHit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+			p, origin, target, new net.minecraft.world.phys.AABB(origin, target).inflate(1), e -> e != p && e.isPickable(),
+			origin.distanceToSqr(target));
+		if (entityHit != null) target = entityHit.getLocation();
 		Vec3 d = target.subtract(p.getEyePosition());
 		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
 		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
@@ -152,8 +155,11 @@ public final class ActionCamera {
 		p.setYHeadRot(yaw);
 		p.setXRot(Mth.clamp(pitch, -90, 90));
 		facePitch = p.getXRot();
-		faceUntil = System.currentTimeMillis() + 2500;
+		faceUntil = System.currentTimeMillis() + FACE_HOLD_MS;
 	}
+
+	/** How long a tap keeps the character facing the tapped direction before running turns it again. */
+	private static final long FACE_HOLD_MS = 700;
 
 	/**
 	 * Converts the joystick into movement for the fixed camera and turns the player to face the

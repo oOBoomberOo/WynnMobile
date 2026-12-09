@@ -4,7 +4,7 @@ Touch controls for playing Wynncraft on your Android phone.
 
 WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-screen buttons in the style of mobile MMORPGs: a joystick, an Attack button, four spell buttons and more. It is made for [Wynncraft](https://wynncraft.com) played through **Amethyst Launcher** on Android.
 
-- Version: 0.2.3
+- Version: 0.2.4
 - Minecraft: 1.21.11
 - Loader: Fabric Loader 0.16 or newer
 - Needs: [Fabric API](https://modrinth.com/mod/fabric-api)
@@ -29,7 +29,7 @@ WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-scr
 > **Keep "touchcontroller" in the jar's file name.** Amethyst only opens its multi-touch channel when a mod file name contains "touchcontroller" (or when "Force enable TouchController" is on). Without it, only one finger works at a time and two fingers turn into scrolling. The mod shows a red "SINGLE-TOUCH MODE" banner when this happens, and the settings screen shows "Multi-touch: connected" when it works.
 
 1. In Amethyst, create a profile with **Fabric Loader for Minecraft 1.21.11**.
-2. Download **Fabric API** for 1.21.11 and the **wynnmobile-touchcontroller-0.2.3.jar** file. Put both into the profile's `mods` folder.
+2. Download **Fabric API** for 1.21.11 and the **wynnmobile-touchcontroller-0.2.4.jar** file. Put both into the profile's `mods` folder.
 3. In Amethyst, open **Settings > Controls > TouchController Settings** and turn on **Force enable TouchController**. This gives the mod real multi-touch. Without it you can only use one finger at a time.
 4. Make an empty control layout so the launcher's own buttons do not cover the game:
    1. Open the launcher's custom controls editor.
@@ -125,6 +125,8 @@ All settings are saved in `config/wynnmobile.json`. You can edit this file by ha
 
 ## Fair play and Wynncraft rules
 
+**What turns your character, and nothing else does:** your thumb on the look area or the Attack button, the joystick (in Action camera you face where you run), the phone's gyro if you turn it on, and a tap on the screen (one turn toward the exact point under your finger, held for 0.7 s, with no snapping to nearby mobs). Nothing turns toward a mob by itself or follows one.
+
 WynnMobile is built to follow the [Wynncraft Game & Forum Rules](https://forums.wynncraft.com/threads/game-forum-rules.111874/).
 
 - **Rule 2 (macros).** A macro may send a single 3-click spell for one press. Holding a button to repeat melee attacks is allowed. Looping or cycling spells is not allowed. So in WynnMobile:
@@ -161,7 +163,7 @@ Build the mod:
 ./gradlew build
 ```
 
-The jar is written to `build/libs/wynnmobile-touchcontroller-0.2.3.jar`.
+The jar is written to `build/libs/wynnmobile-touchcontroller-0.2.4.jar`.
 
 Rebuild the native touch socket helper (aarch64, armv7, x86_64). No Android NDK is needed:
 

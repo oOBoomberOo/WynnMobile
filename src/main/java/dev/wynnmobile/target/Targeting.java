@@ -58,10 +58,9 @@ public final class Targeting {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		Projection.update();
-		LivingEntity hit = pick(sx, sy);
-		if (ActionCamera.isActive()) ActionCamera.faceScreenPoint(sx, sy, hit);
+		if (ActionCamera.isActive()) ActionCamera.faceScreenPoint(sx, sy);
 		if (!WMConfig.get().targetMarker) return;
-		tapped = hit;
+		tapped = pick(sx, sy);
 	}
 
 	/** The visible entity whose on-screen box is closest to the tap. */
