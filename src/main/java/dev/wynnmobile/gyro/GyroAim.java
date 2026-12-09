@@ -48,6 +48,8 @@ public final class GyroAim {
 			if (r == 1) {
 				state = State.RUNNING;
 				lastGyroTs = 0;
+				haveQ = false; // no jump from an old orientation
+				accYaw = accPitch = prevYaw = prevPitch = 0;
 				pendingYaw = pendingPitch = 0;
 				WynnMobile.LOGGER.info("Gyro aiming ready");
 			} else {
@@ -104,6 +106,7 @@ public final class GyroAim {
 
 	/** Hold the phone still (or lay it down) for about 1.5 s after calling this. */
 	public static void calibrateNow() {
+		if (useRotation) return; // the fused sensor does not drift
 		if (state == State.UNAVAILABLE || (state == State.UNTRIED && !Platform.isAndroid())) return;
 		calibrateUntil = -1; // armed: starts at the next gyro event
 		armedAt = System.nanoTime();
@@ -119,6 +122,10 @@ public final class GyroAim {
 
 	/** Visible for tests. Feeds one raw sensor event. */
 	static void feed(int kind, float x, float y, float z, long ts) {
+		if (kind == 4) {
+			feedRotation(x, y, z, ts);
+			return;
+		}
 		if (kind == 2 || kind == 3) {
 			if (kind == 3) haveGravity = true;
 			else if (haveGravity) return;
@@ -175,6 +182,67 @@ public final class GyroAim {
 		float deg = (float) Math.toDegrees(dt);
 		pendingYaw += -yawRate * deg;   // Minecraft yaw grows when turning right
 		pendingPitch += -pitchRate * deg; // Minecraft pitch grows when looking down
+	}
+
+	// ---- game rotation vector (preferred, like Amethyst's own gyro) ----
+	private static boolean useRotation, haveQ;
+	private static double qx, qy, qz, qw;
+	private static float accYaw, accPitch, prevYaw, prevPitch;
+	/** Movement is collected and handed on once it passes this (degrees), so tiny jitter never moves the view but slow aim is kept. */
+	private static final float RELEASE_DEG = 0.04f;
+	/** A single sensor step larger than this (degrees) is a glitch, not a hand movement. */
+	private static final float MAX_STEP_DEG = 25f;
+
+	/** True when Android's fused orientation sensor is used (no drift, nothing to calibrate). */
+	public static boolean usesRotationSensor() {
+		return useRotation;
+	}
+
+	/**
+	 * Android's game rotation vector is the phone's orientation, already fused from gyroscope and
+	 * accelerometer and corrected for drift. The change between two readings is the exact turn of
+	 * the phone, so no bias, dead zone or "up" estimation is needed.
+	 */
+	private static void feedRotation(float x, float y, float z, long ts) {
+		useRotation = true;
+		double w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+		if (!haveQ) {
+			qx = x; qy = y; qz = z; qw = w;
+			haveQ = true;
+			return;
+		}
+		// delta in the phone's own frame: d = conj(prev) * cur
+		double dw = qw * w + qx * x + qy * y + qz * z;
+		double dx = qw * x - qx * w - qy * z + qz * y;
+		double dy = qw * y + qx * z - qy * w - qz * x;
+		double dz = qw * z - qx * y + qy * x - qz * w;
+		// "up" (world +z) seen from the phone, from the previous orientation
+		double ux0 = 2 * (qx * qz - qw * qy), uy0 = 2 * (qy * qz + qw * qx), uz0 = 1 - 2 * (qx * qx + qy * qy);
+		qx = x; qy = y; qz = z; qw = w;
+		if (dw < 0) { dw = -dw; dx = -dx; dy = -dy; dz = -dz; }
+		double vl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (vl < 1e-9) return;
+		double angle = 2 * Math.atan2(vl, dw);
+		if (Math.toDegrees(angle) > MAX_STEP_DEG) return;
+		double rx = dx / vl * angle, ry = dy / vl * angle, rz = dz / vl * angle; // radians, phone frame
+		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
+		ux = (float) ux0; uy = (float) uy0; uz = (float) uz0;
+		haveUp = true;
+		double yaw = rx * ux0 + ry * uy0 + rz * uz0;
+		double rl = Math.sqrt(ux0 * ux0 + uy0 * uy0);
+		double pitch = rl > 0.25 ? (rx * uy0 - ry * ux0) / rl : 0;
+		float yd = (float) Math.toDegrees(-yaw), pd = (float) Math.toDegrees(-pitch);
+		// light smoothing: average with the previous step (Amethyst's "gyro smoothing")
+		float sy = (yd + prevYaw) * 0.5f, sp = (pd + prevPitch) * 0.5f;
+		prevYaw = yd;
+		prevPitch = pd;
+		accYaw += sy;
+		accPitch += sp;
+		if (Math.abs(accYaw) + Math.abs(accPitch) > RELEASE_DEG) {
+			pendingYaw += accYaw;
+			pendingPitch += accPitch;
+			accYaw = accPitch = 0;
+		}
 	}
 
 	/** Learns the gyro's zero point whenever the phone is held still, so it does not drift. */
@@ -234,6 +302,8 @@ public final class GyroAim {
 		smYaw = smPitch = 0;
 		calibrateUntil = 0;
 		armedAt = 0;
+		useRotation = haveQ = false;
+		accYaw = accPitch = prevYaw = prevPitch = 0;
 		wn = 0;
 		lastGyroTs = 0;
 		pendingYaw = pendingPitch = 0;

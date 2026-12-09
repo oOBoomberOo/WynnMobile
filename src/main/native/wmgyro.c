@@ -37,10 +37,11 @@ ALooper *ALooper_prepare(int opts);
 #define TYPE_ACCEL 1
 #define TYPE_GYRO 4
 #define TYPE_GRAVITY 9
+#define TYPE_GAME_ROTATION_VECTOR 15
 #define BATCH 32
 
 static ASensorEventQueue *queue;
-static const ASensor *gyro, *accel, *grav;
+static const ASensor *gyro, *accel, *grav, *rotv;
 static int enabled;
 
 /* Returns 1 when a gyroscope exists and is now enabled, 0 if there is none, negative on error. */
@@ -52,10 +53,17 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 		gyro = ASensorManager_getDefaultSensor(m, TYPE_GYRO);
 		accel = ASensorManager_getDefaultSensor(m, TYPE_ACCEL);
 		grav = ASensorManager_getDefaultSensor(m, TYPE_GRAVITY); /* fused, steady "down"; may be missing */
-		if (!gyro) return 0;
+		/* Android's fused, drift-corrected orientation (what Amethyst's own gyro uses). Preferred. */
+		rotv = ASensorManager_getDefaultSensor(m, TYPE_GAME_ROTATION_VECTOR);
+		if (!gyro && !rotv) return 0;
 		ALooper *looper = ALooper_prepare(1 /* ALOOPER_PREPARE_ALLOW_NON_CALLBACKS */);
 		queue = ASensorManager_createEventQueue(m, looper, 1, 0, 0);
 		if (!queue) return -2;
+	}
+	if (!enabled && rotv) {
+		ASensorEventQueue_enableSensor(queue, rotv);
+		ASensorEventQueue_setEventRate(queue, rotv, periodUs);
+		enabled = 2;
 	}
 	if (!enabled) {
 		ASensorEventQueue_enableSensor(queue, gyro);
@@ -74,7 +82,10 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 
 JNIEXPORT void JNICALL Java_dev_wynnmobile_gyro_NativeGyro_stop0(JNIEnv *env, jclass cls) {
 	(void) env; (void) cls;
-	if (queue && enabled) {
+	if (queue && enabled == 2) {
+		ASensorEventQueue_disableSensor(queue, rotv);
+		enabled = 0;
+	} else if (queue && enabled) {
 		ASensorEventQueue_disableSensor(queue, gyro);
 		if (grav) ASensorEventQueue_disableSensor(queue, grav);
 		else if (accel) ASensorEventQueue_disableSensor(queue, accel);
@@ -83,7 +94,7 @@ JNIEXPORT void JNICALL Java_dev_wynnmobile_gyro_NativeGyro_stop0(JNIEnv *env, jc
 }
 
 /*
- * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity;
+ * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity, 4 for game rotation vector (quaternion x, y, z);
  * values[i*4+1..3] = x, y, z; times[i] = timestamp in ns. Returns the number copied.
  */
 JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jclass cls, jfloatArray values, jlongArray times, jint max) {
@@ -100,7 +111,8 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jc
 		if (n <= 0) break;
 		int k = 0;
 		for (long i = 0; i < n; i++) {
-			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : ev[i].type == TYPE_GRAVITY ? 3 : 0;
+			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : ev[i].type == TYPE_GRAVITY ? 3
+				: ev[i].type == TYPE_GAME_ROTATION_VECTOR ? 4 : 0;
 			if (!kind) continue;
 			out[k * 4] = (float) kind;
 			out[k * 4 + 1] = ev[i].data[0];

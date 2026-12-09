@@ -131,3 +131,7 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 - **Settings app** (`gui/SettingsScreen`, `Rows`, `Theme`, `CameraPicker`, `ButtonPreview`). Fully custom drawn, no vanilla widgets: header with multi-touch status and Done, tab sidebar, scrolling card list. Row types: Header, Text, Toggle (whole card is the hit area), Choice (segmented chips), Slider (drag the track or step with - / +), Action (button only, so a scroll drag cannot trigger it). A press that moves more than 5 px becomes a scroll and does not click.
 - **Camera picker.** Two cards with animated previews (three 2.2 s phases each: move, look/aim, attack/tap) drawn from fills and the HUD shape textures, clipped by nested scissors.
+
+## Changed in 0.3.2
+
+- **Gyro uses the game rotation vector** (Android sensor type 15, fused and drift-corrected; Amethyst's GyroControl uses it too). Each step takes the orientation change in the phone's frame, d = conj(q_prev) * q_cur, as a rotation vector, and splits it into yaw (about world up, read from q) and pitch (about the screen's right axis). Steps are averaged in pairs and collected until they pass 0.04 degrees, so jitter never moves the view but slow aim is kept (the old 0.03 rad/s dead zone threw slow aim away). Steps over 25 degrees are dropped as glitches. The raw gyroscope path with bias learning stays as a fallback.

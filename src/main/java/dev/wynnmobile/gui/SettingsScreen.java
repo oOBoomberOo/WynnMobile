@@ -101,12 +101,12 @@ public class SettingsScreen extends Screen {
 			0.2f, 5f, 0.1f, () -> c.gyroSensitivity, v -> c.gyroSensitivity = v, v -> String.format("%.1fx", v)).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro left/right", null, () -> c.gyroInvertX, v -> c.gyroInvertX = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro up/down", null, () -> c.gyroInvertY, v -> c.gyroInvertY = v).enabledWhen(() -> c.gyroEnabled));
-		aim.rows.add(new Rows.Action("Calibrate gyro", "If the view creeps while the phone is still: tap, then hold the phone still for 2 seconds.",
+		aim.rows.add(new Rows.Action("Calibrate gyro", "Only needed on phones without Android's fused orientation sensor. If the view creeps while the phone is still: tap, then hold it still for 2 seconds.",
 			"Calibrate", () -> {
 				GyroAim.calibrateNow();
 				onClose();
 				minecraft.setScreen(null);
-			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && minecraft != null && minecraft.player != null));
+			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && !GyroAim.usesRotationSensor() && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Header("Feedback"));
 		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
 			() -> c.aimOutline, v -> c.aimOutline = v));
