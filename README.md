@@ -4,7 +4,7 @@ Touch controls for playing Wynncraft on your Android phone.
 
 WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-screen buttons in the style of mobile MMORPGs: a joystick, an Attack button, four spell buttons and more. It is made for [Wynncraft](https://wynncraft.com) played through **Amethyst Launcher** on Android.
 
-- Version: 0.1.0 (first release)
+- Version: 0.1.1
 - Minecraft: 1.21.11
 - Loader: Fabric Loader 0.16 or newer
 - Needs: [Fabric API](https://modrinth.com/mod/fabric-api)
@@ -27,7 +27,7 @@ WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-scr
 ## Install and setup (Amethyst Launcher)
 
 1. In Amethyst, create a profile with **Fabric Loader for Minecraft 1.21.11**.
-2. Download **Fabric API** for 1.21.11 and the **wynnmobile-0.1.0.jar** file. Put both into the profile's `mods` folder.
+2. Download **Fabric API** for 1.21.11 and the **wynnmobile-0.1.1.jar** file. Put both into the profile's `mods` folder.
 3. In Amethyst, open **Settings > Controls > TouchController Settings** and turn on **Force enable TouchController**. This gives the mod real multi-touch. Without it you can only use one finger at a time.
 4. Make an empty control layout so the launcher's own buttons do not cover the game:
    1. Open the launcher's custom controls editor.
@@ -53,9 +53,10 @@ If you see the yellow message "Single-touch mode" at the top of the screen, step
 | Spell 1 to 4 | Around the Attack button | Casts one spell per press. The small label shows the combo, for example R-L-R. |
 | Jump | Next to the spells | Jump while held. |
 | Sneak | Bottom left | Tap to start sneaking, tap again to stop. |
+| Next (talk) | Right of the joystick | A quick sneak tap that advances NPC dialogue by one line. It never leaves you sneaking. |
 | Use | Appears when needed | Right click on what you look at: NPCs, chests, menus. |
 | F | Above the spells | Presses the swap-hands key (F). Wynncraft uses it for some abilities. |
-| Hotbar | Bottom middle | Tap a slot to select it. |
+| Hotbar | Bottom middle | Tap a slot to select it. Scrolling never changes the slot while touch controls are on, so two-finger play can't switch your weapon. |
 | Esc | Top left bar | Pause menu. |
 | Inv | Top left bar | Open your inventory. |
 | Chat | Top left bar | Open chat. The Android keyboard opens for you. |
@@ -152,7 +153,7 @@ Build the mod:
 ./gradlew build
 ```
 
-The jar is written to `build/libs/wynnmobile-0.1.0.jar`.
+The jar is written to `build/libs/wynnmobile-0.1.1.jar`.
 
 Rebuild the native touch socket helper (aarch64, armv7, x86_64). No Android NDK is needed:
 

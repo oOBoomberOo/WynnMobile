@@ -35,7 +35,7 @@ public abstract class KeyboardInputMixin extends ClientInput {
 			k.left() || move.x > 0.3f,
 			k.right() || move.x < -0.3f,
 			k.jump() || TouchHud.jumpHeld,
-			k.shift() || TouchHud.sneakToggled,
+			k.shift() || TouchHud.sneakToggled || TouchHud.sneakPulseTicks > 0,
 			sprint
 		);
 	}

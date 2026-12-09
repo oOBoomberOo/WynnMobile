@@ -30,6 +30,8 @@ public final class TouchHud {
 	// Joystick state, read by the movement mixin.
 	public static float moveX, moveY; // -1..1, +y = forward
 	public static boolean sprint, jumpHeld, sneakToggled;
+	/** Ticks left of a short sneak tap (advances Wynncraft dialogue without toggling sneak). */
+	public static int sneakPulseTicks;
 	private static Pointer joyPointer;
 	private static float joyCx, joyCy, joyR;
 	private static WMConfig.Placement joyHome;
@@ -97,6 +99,12 @@ public final class TouchHud {
 		sneak.highlighted = () -> sneakToggled;
 		sneak.onPress = () -> sneakToggled = !sneakToggled;
 
+		Control next = add(new Control("dialogue", 0.6f, "Next"));
+		next.subLabel = () -> "talk";
+		next.color = 0x3A3420;
+		next.accent = 0xFFE082;
+		next.onPress = () -> sneakPulseTicks = 3;
+
 		Control special = add(new Control("special", 0.55f, "F"));
 		special.subLabel = () -> "ult";
 		special.onPress = () -> Actions.tapKey(mc.options.keySwapOffhand);
@@ -139,9 +147,10 @@ public final class TouchHud {
 			case "spell3" -> polar(ax, ay, sr, 132, w, h);
 			case "spell4" -> polar(ax, ay, sr, 100, w, h);
 			case "jump" -> polar(ax, ay, sr, 66, w, h);
-			case "interact" -> frac(ax - 4.9f * u, ay + 0.9f * u, w, h);
+			case "interact" -> frac(ax - 4.9f * u, ay - 0.6f * u, w, h);
 			case "special" -> frac(w - 0.8f * u, ay - 4.6f * u, w, h);
 			case "sneak" -> frac(4.4f * u, h - 1.0f * u, w, h);
+			case "dialogue" -> frac(5.4f * u, h - 2.3f * u, w, h);
 			case "menu" -> frac(0.75f * u, 0.75f * u, w, h);
 			case "inventory" -> frac(1.85f * u, 0.75f * u, w, h);
 			case "chat" -> frac(2.95f * u, 0.75f * u, w, h);
@@ -356,6 +365,7 @@ public final class TouchHud {
 		for (Control c : controls()) {
 			if (c.heldBy != null) c.whileHeld.run();
 		}
+		if (sneakPulseTicks > 0) sneakPulseTicks--;
 		if (!WynnMobile.isActive()) {
 			sneakToggled = false;
 			jumpHeld = false;

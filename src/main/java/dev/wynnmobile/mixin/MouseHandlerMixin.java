@@ -73,8 +73,9 @@ public abstract class MouseHandlerMixin {
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
 	private void wynnmobile$onScroll(long window, double dx, double dy, CallbackInfo ci) {
-		// Two-finger gestures from the launcher arrive as scrolling; ignore them in-game.
-		if (wynnmobile$inGame() && !TouchHud.usesMouseFallback()) ci.cancel();
+		// The launcher turns two fingers into scrolling, which would change the hotbar slot.
+		// With touch controls on, slots only change by tapping the hotbar, so drop all in-game scrolls.
+		if (wynnmobile$inGame()) ci.cancel();
 	}
 
 	@Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
