@@ -76,6 +76,12 @@ public final class InventoryTouch {
 	private static long selectedAt;
 	/** A tap made while an item is selected waits briefly in case it is the first of a double tap. */
 	private static boolean tapWaiting;
+	/**
+	 * The current press is not on a slot, so the screen also gets it (and its release): creative tabs,
+	 * the creative scrollbar and other parts that are not widgets. Our gestures still see it, so it
+	 * closes the tooltip and counts for "double tap anywhere".
+	 */
+	private static boolean passThrough;
 	private static Slot waitSlot;
 	private static long waitAt;
 	private static float[] panel;
@@ -179,6 +185,7 @@ public final class InventoryTouch {
 	private static boolean onPress(AbstractContainerScreen<?> s, double x, double y) {
 		fingerX = x;
 		fingerY = y;
+		passThrough = false;
 		if (tapWaiting && System.currentTimeMillis() - waitAt < DOUBLE_MS) {
 			// Second tap of a double tap while an item is selected: Shift right-click it.
 			tapWaiting = false;
@@ -202,7 +209,10 @@ public final class InventoryTouch {
 		downY = y;
 		downAt = System.currentTimeMillis();
 		downSlot = slotAt(s, x, y);
-		return false;
+		// Off the slots with empty hands, the screen's own handling is harmless and sometimes needed.
+		// With an item held, vanilla would drop it outside the menu, which our tap already decides.
+		passThrough = downSlot == null && !carrying(s);
+		return passThrough;
 	}
 
 	/** Called every frame: the finger position comes from the cursor (no drag events on older versions). */
@@ -245,6 +255,13 @@ public final class InventoryTouch {
 	}
 
 	private static boolean onRelease(AbstractContainerScreen<?> s) {
+		boolean pass = passThrough;
+		passThrough = false;
+		boolean result = release(s);
+		return pass || result;
+	}
+
+	private static boolean release(AbstractContainerScreen<?> s) {
 		double x = mouseX(), y = mouseY();
 		switch (state) {
 			case PENDING -> {

@@ -173,3 +173,5 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
   - Hold (`inventoryHoldMs`, 0.35 s) = pick up. Holding an item: tap item = right-click onto it, tap empty = place, hold empty = place one, tap outside = drop (vanilla click outside).
   - Drag = pick up and place where the finger lifts; on another item it swaps (the displaced item goes back to the first slot); outside the menu it drops. Dragging a held stack spreads it (vanilla drag).
 - The old Shift/Drop buttons are gone; a small X closes the menu and one faint line at the bottom names what the next gestures do.
+
+0.5.5: a press that is not on a slot, with nothing held, also goes to the screen (press and release), so creative tabs, the creative scrollbar and other non-widget parts work. Our gestures still see it (it closes the tooltip and counts for "double tap anywhere"). With an item held it stays ours, so a tap outside the menu drops the item once.
