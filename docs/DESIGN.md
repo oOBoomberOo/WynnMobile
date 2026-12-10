@@ -139,4 +139,4 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 ## Changed in 0.3.3
 
 - **Gyro fix.** The rotation vector's w is sent as its sign (event kind 4 for w >= 0, 5 for w < 0). 0.3.2 rebuilt w as always positive, which is a different orientation whenever the real w is negative (that depends on the compass heading), so turns were mirrored, crawled, then jumped. `GyroAimTest` now checks a full turn at eight headings; the 0.3.2 behaviour fails it.
-- **Tap turn eases in.** A tap in Action camera sets a target; `ActionCamera.frame()` closes 1 - e^(-14 dt) of the remaining angle each frame (minimum 120 degrees per second), so a turn takes about 0.2 s. Aiming with Attack cancels it.
+- **Tap turn eases in.** A tap in Action camera sets a target; `ActionCamera.frame()` closes 1 - e^(-14 dt) of the remaining angle each frame (minimum 120 degrees per second), so a turn takes about 0.2 s. Aiming with Attack cancels it. Since 0.3.4 (user's choice) each tap picks a random speed factor 0.8 to 1.25 and each frame varies it by up to 10%; the end point is always exactly the tapped spot.

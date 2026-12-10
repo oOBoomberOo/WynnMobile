@@ -159,6 +159,9 @@ public final class ActionCamera {
 		turnPitch = Mth.clamp(pitch, -90, 90);
 		turning = true;
 		lastFrameNs = 0;
+		// Each tap turns at a slightly different speed (player's choice). The end point is always
+		// exactly the tapped spot; only how fast it gets there varies.
+		turnSpeed = 0.8f + RANDOM.nextFloat() * 0.45f;
 		facePitch = turnPitch;
 		faceUntil = System.currentTimeMillis() + FACE_HOLD_MS + 400;
 	}
@@ -166,6 +169,8 @@ public final class ActionCamera {
 	private static boolean turning;
 	private static float turnYaw, turnPitch;
 	private static long lastFrameNs;
+	private static float turnSpeed = 1f;
+	private static final java.util.Random RANDOM = new java.util.Random();
 	/** Ease-out speed of the tap turn: about 90% of the way in 0.16 s. */
 	private static final float TURN_RATE = 14f;
 	/** ...but never slower than this, so the last few degrees do not crawl (degrees per second). */
@@ -183,8 +188,9 @@ public final class ActionCamera {
 		float dt = lastFrameNs == 0 ? 1 / 60f : Math.min(0.1f, (now - lastFrameNs) / 1e9f);
 		lastFrameNs = now;
 		float dy = Mth.wrapDegrees(turnYaw - p.getYRot()), dp = turnPitch - p.getXRot();
-		float k = 1 - (float) Math.exp(-TURN_RATE * dt);
-		float minStep = TURN_MIN_SPEED * dt;
+		float wobble = turnSpeed * (0.9f + RANDOM.nextFloat() * 0.2f); // small frame-to-frame variation too
+		float k = 1 - (float) Math.exp(-TURN_RATE * wobble * dt);
+		float minStep = TURN_MIN_SPEED * wobble * dt;
 		float sy = step(dy, k, minStep), sp = step(dp, k, minStep);
 		p.setYRot(p.getYRot() + sy);
 		p.setYHeadRot(p.getYRot());
