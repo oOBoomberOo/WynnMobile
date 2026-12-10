@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_${java}",
   "client": [
     "CameraMixin",
+    "ClientTextTooltipMixin",
     "ClientPacketListenerMixin",
     "ContainerScreenInvoker",
     "ContainerTooltipMixin",
@@ -12,11 +13,13 @@
     "GlowMixin",
     "GuiGraphicsAccessor",
     "GuiMixin",
+    "InputConstantsMixin",
     "KeyMappingAccessor",
     "KeyboardInputMixin",
     "MinecraftInvoker",
     "MouseHandlerInvoker",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "TooltipSuppressMixin"
   ],
   "injectors": {
     "defaultRequire": 1

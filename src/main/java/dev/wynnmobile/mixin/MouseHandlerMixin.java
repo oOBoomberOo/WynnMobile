@@ -48,7 +48,13 @@ public abstract class MouseHandlerMixin {
 		if (window != minecraft.getWindow().handle() || !wynnmobile$inGame()) {
 			wynnmobile$mouseDown = false;
 			// Swallow the launcher's copy of the touch that just opened a menu from a HUD button.
-			if (dev.wynnmobile.MC.screen() != null && WynnMobile.isActive() && System.currentTimeMillis() - TouchHud.screenOpenedAt < 400) ci.cancel();
+			if (dev.wynnmobile.MC.screen() != null && WynnMobile.isActive() && System.currentTimeMillis() - TouchHud.screenOpenedAt < 400) {
+				ci.cancel();
+				return;
+			}
+			// Wynntils' screens: touches become gestures (scroll, swipe, pinch, hold menu).
+			if (button == 0 && window == minecraft.getWindow().handle() && dev.wynnmobile.gui.wynntils.WynntilsTouch.handles(dev.wynnmobile.MC.screen())
+				&& dev.wynnmobile.gui.wynntils.WynntilsTouch.onButton(action)) ci.cancel();
 			return;
 		}
 		if (TouchHud.usesMouseFallback() && button == 0) {
@@ -84,6 +90,7 @@ public abstract class MouseHandlerMixin {
 		// The launcher turns two fingers into scrolling, which would change the hotbar slot.
 		// With touch controls on, slots only change by tapping the hotbar, so drop all in-game scrolls.
 		if (wynnmobile$inGame() && !dev.wynnmobile.Actions.allowScroll) ci.cancel();
+		else if (dev.wynnmobile.gui.wynntils.WynntilsTouch.handles(dev.wynnmobile.MC.screen()) && dev.wynnmobile.gui.wynntils.WynntilsTouch.blockScroll()) ci.cancel();
 	}
 
 	@Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)

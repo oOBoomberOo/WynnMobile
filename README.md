@@ -54,6 +54,15 @@ When an NPC is talking, a **Next** button continues the dialogue.
 
 <img src="docs/media/feature-menu-helpers.jpg" width="640" alt="Inventory gestures">
 
+### Wynntils
+If you use [Wynntils](https://modrinth.com/mod/wynntils), its own screens work by touch too, with the same gestures. WynnMobile doesn't replace any Wynntils screen. It only turns your touches into the clicks and keys those screens expect.
+- **Tap** does what a click does.
+- **Hold** anything to get a menu of what else it can do, such as "View on map", "Open on the wiki" or "Reset for all", named from its tooltip. You never need a right click, a middle click or Shift.
+- **Drag** to scroll lists, with momentum. In the content book, drag up or down to see the next rows. In the two-page books (lootruns, statistics), swipe to turn the page.
+- On the **map**, drag to move, pinch or double tap to zoom, and tap a place to set the compass. Hold a spot for Set compass here, Create waypoint here, Center on me and more.
+- Tap a search box to open the keyboard. The **✕** in the corner closes any Wynntils screen.
+- In game, tap the Wynntils **minimap** to open the full map, the **party list** to open the party manager, the **quest tracker** to open the content book, or the territory overlays to open the guild map.
+
 ### Make it yours
 You can move, resize, fade or hide any button. The settings show a preview of each camera mode and of your button layout.
 

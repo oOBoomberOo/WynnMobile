@@ -266,7 +266,11 @@ public final class TouchHud {
 		if (proxy != null) {
 			TouchEvent e;
 			while ((e = proxy.events().poll()) != null) {
-				if (!inGame) continue;
+				if (!inGame) {
+					// Menus get their fingers too (Wynntils maps pinch to zoom).
+					dev.wynnmobile.gui.wynntils.WynntilsTouch.proxyEvent(e, w, h);
+					continue;
+				}
 				switch (e.type()) {
 					case DOWN_OR_MOVE -> pointer(e.id(), e.x() * w, e.y() * h);
 					case UP -> up(e.id());
@@ -362,7 +366,7 @@ public final class TouchHud {
 		if (p.owner == JOYSTICK) {
 			// A quick tap on the joystick side is a tap on the world, not a move (things you want
 			// to face often end up on the left of the screen once the camera is turned).
-			if (p.isTap()) Targeting.tap(p.x, p.y);
+			if (p.isTap()) worldTap(p.x, p.y);
 			joyPointer = null;
 			moveX = moveY = 0;
 			sprint = false;
@@ -371,11 +375,24 @@ public final class TouchHud {
 				joyCy = joyHome.y * lastH;
 			}
 		} else if (p.owner == CAMERA) {
-			if (p.isTap()) Targeting.tap(p.x, p.y);
+			if (p.isTap()) worldTap(p.x, p.y);
 		} else if (p.owner instanceof Control c) {
 			c.heldBy = null;
 			c.onRelease.run();
 		}
+	}
+
+	/** Something on screen that acts when tapped in game (a Wynntils overlay, the dialogue box...). */
+	public interface TapHandler {
+		boolean tap(float x, float y);
+	}
+
+	/** Tried in order for a short tap on the world; the first that returns true takes it. */
+	public static final List<TapHandler> tapHandlers = new ArrayList<>(List.of(dev.wynnmobile.gui.wynntils.WynntilsHud::tap));
+
+	private static void worldTap(float x, float y) {
+		for (TapHandler h : tapHandlers) if (h.tap(x, y)) return;
+		Targeting.tap(x, y);
 	}
 
 	public static void clear() {
