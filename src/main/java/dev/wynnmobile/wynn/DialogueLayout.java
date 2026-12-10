@@ -74,11 +74,9 @@ public final class DialogueLayout {
 		Font font = mc.font;
 		float ox = (int) w / 2 - font.width(msg) / 2, oy = h - 68 - 4;
 		List<Rect> dialogue = new ArrayList<>(), choiceGlyphs = new ArrayList<>();
-		//? if >=1.21.6 {
 		collect(font, msg, ox, oy, dialogue, choiceGlyphs);
-		//?}
 		if (dialogue.isEmpty()) {
-			// No glyph boxes (old versions): the band above the hotbar, where Wynncraft draws its box.
+			// No glyph boxes found: the band above the hotbar, where Wynncraft draws its box.
 			float bw = Math.min(w * 0.6f, 360);
 			box = new Rect(w / 2 - bw / 2, h * 0.45f, w / 2 + bw / 2, h - 26);
 			return;
@@ -94,7 +92,6 @@ public final class DialogueLayout {
 		}
 	}
 
-	//? if >=1.21.6 {
 	private static void collect(Font font, Component msg, float ox, float oy, List<Rect> dialogue, List<Rect> choiceGlyphs) {
 		//? if >=1.21.11 {
 		Font.PreparedText text = font.prepareText(msg.getVisualOrderText(), ox, oy, -1, false, false, 0);
@@ -115,7 +112,7 @@ public final class DialogueLayout {
 			@Override
 			public void acceptEffect(net.minecraft.client.gui.font.TextRenderable e) {}
 		});
-		*///?} else {
+		*///?} else if >=1.21.6 {
 		/*Font.PreparedText text = font.prepareText(msg.getVisualOrderText(), ox, oy, -1, false, 0);
 		text.visit(new Font.GlyphVisitor() {
 			@Override
@@ -126,9 +123,73 @@ public final class DialogueLayout {
 			@Override
 			public void acceptEffect(net.minecraft.client.gui.font.glyphs.BakedGlyph glyph, net.minecraft.client.gui.font.glyphs.BakedGlyph.Effect e) {}
 		});
+		*///?} else {
+		/*collectByDrawing(font, msg, ox, oy, dialogue, choiceGlyphs);
 		*///?}
 	}
-	//?}
+
+	//? if <1.21.6 {
+	/*/^*
+	 * 1.21.4-1.21.5 have no text layout API: the font lays glyphs out only while drawing them. So
+	 * draw the text into a recorder instead of the screen, with each character's colour replaced by
+	 * a code for what it is (dialogue, choice, other). Every glyph arrives as one quad of 4 vertices
+	 * with its colour, so its box and kind come straight from the vertices.
+	 ^/
+	private static final int OTHER = 0x000001, DIALOGUE = 0x000002, CHOICE = 0x000003;
+
+	private static void collectByDrawing(Font font, Component msg, float ox, float oy, List<Rect> dialogue, List<Rect> choiceGlyphs) {
+		net.minecraft.util.FormattedCharSequence source = msg.getVisualOrderText();
+		net.minecraft.util.FormattedCharSequence coded = sink -> source.accept((index, style, cp) -> {
+			String path = Dialogue.fontPath(style);
+			int code = Dialogue.isChoiceFont(path) ? CHOICE : Dialogue.isDialogueFont(path) ? DIALOGUE : OTHER;
+			return sink.accept(index, style.withColor(code).withObfuscated(false), cp);
+		});
+		QuadRecorder rec = new QuadRecorder();
+		font.drawInBatch(coded, ox, oy, 0xFF000000 | OTHER, false, new org.joml.Matrix4f(), type -> rec,
+			Font.DisplayMode.NORMAL, 0, 0xF000F0);
+		for (float[] q : rec.quads) {
+			int code = (int) q[4];
+			Rect r = new Rect(q[0], q[1], q[2], q[3]);
+			if (r.width() <= 0 || r.height() <= 0 || code == OTHER) continue;
+			dialogue.add(r);
+			if (code == CHOICE) choiceGlyphs.add(r);
+		}
+	}
+
+	/^* Collects the box and colour code of every quad drawn into it. ^/
+	private static final class QuadRecorder implements com.mojang.blaze3d.vertex.VertexConsumer {
+		final List<float[]> quads = new ArrayList<>();
+		private float minX, minY, maxX, maxY;
+		private int vertices, code;
+
+		@Override
+		public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+			if (vertices % 4 == 0) {
+				minX = maxX = x;
+				minY = maxY = y;
+			} else {
+				minX = Math.min(minX, x);
+				maxX = Math.max(maxX, x);
+				minY = Math.min(minY, y);
+				maxY = Math.max(maxY, y);
+			}
+			if (++vertices % 4 == 0) quads.add(new float[] {minX, minY, maxX, maxY, code});
+			return this;
+		}
+
+		@Override
+		public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
+			code = (r << 16) | (g << 8) | b;
+			if (vertices % 4 == 0 && !quads.isEmpty()) quads.get(quads.size() - 1)[4] = code; // colour set after the 4th vertex
+			return this;
+		}
+
+		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return this; }
+		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+		@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+		@Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { return this; }
+	}
+	*///?}
 
 	private static void add(Style style, Rect r, List<Rect> dialogue, List<Rect> choiceGlyphs) {
 		String path = Dialogue.fontPath(style);

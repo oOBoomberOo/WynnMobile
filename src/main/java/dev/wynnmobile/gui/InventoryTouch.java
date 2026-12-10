@@ -136,13 +136,43 @@ public final class InventoryTouch {
 
 	private enum Pouch { NONE, INGREDIENT, EMERALD }
 
+	private static String lastLoggedName;
+
 	/** Wynncraft's pouches by name (as Wynntils' IngredientPouch/EmeraldPouchAnnotator match them). */
 	private static Pouch pouchOf(ItemStack stack) {
 		if (stack.isEmpty()) return Pouch.NONE;
-		String name = stack.getHoverName().getString().trim();
+		String name = cleanName(stack.getHoverName().getString());
 		if (name.startsWith("Emerald Pouch")) return Pouch.EMERALD;
-		if (name.matches("[A-Za-z0-9]+(?:'s)? Pouch")) return Pouch.INGREDIENT;
+		// The ingredient pouch is named after its owner ("Boomber's Pouch"), with Wynncraft's
+		// curly apostrophe, padding and alignment characters in the raw name.
+		if (name.endsWith(" Pouch") || name.equals("Ingredient Pouch")) return Pouch.INGREDIENT;
+		if (name.toLowerCase(java.util.Locale.ROOT).contains("pouch")) {
+			// Unexpected pouch name: log it once (escaped) so the pattern can be fixed from a log.
+			String raw = stack.getHoverName().getString();
+			if (!raw.equals(lastLoggedName)) {
+				lastLoggedName = raw;
+				StringBuilder esc = new StringBuilder();
+				raw.codePoints().forEach(cp -> esc.append(cp < 0x20 || cp > 0x7E ? String.format("\\u{%X}", cp) : String.valueOf((char) cp)));
+				WynnMobile.LOGGER.info("Unrecognised pouch name: {}", esc);
+			}
+		}
 		return Pouch.NONE;
+	}
+
+	/**
+	 * An item name as text, without Wynncraft's layout characters (what Wynntils' normalizeBadString
+	 * and stripItemNameMarkers remove): "ÀÀÀ" is a space, "À" and "֎" are padding, ’ is ', and
+	 * private-use characters (custom font glyphs, alignment spaces) are dropped.
+	 */
+	static String cleanName(String raw) {
+		String s = raw.replace("ÀÀÀ", " ").replace("À", "").replace("֎", "").replace('\u2019', '\'');
+		StringBuilder out = new StringBuilder(s.length());
+		s.codePoints().forEach(cp -> {
+			int type = Character.getType(cp);
+			if (type == Character.PRIVATE_USE || type == Character.SURROGATE || type == Character.FORMAT || type == Character.UNASSIGNED) return;
+			out.appendCodePoint(cp);
+		});
+		return out.toString().replaceAll("\\s+", " ").trim();
 	}
 
 	private static QuickActions bubblesFor(AbstractContainerScreen<?> s, Slot slot) {
