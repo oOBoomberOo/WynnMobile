@@ -4,7 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** Detects whether we run inside an Android launcher (Amethyst / Pojav and forks). */
+/** Detects whether we run inside an Android launcher (Amethyst, Zalith, Pojav and forks). */
 public final class Platform {
 	private static Boolean android;
 
@@ -22,6 +22,18 @@ public final class Platform {
 
 	public static boolean isAmethyst() {
 		return System.getenv("AMETHYST_RENDERER") != null;
+	}
+
+	/** Zalith Launcher (2) sets this for every game it starts. */
+	public static boolean isZalith() {
+		return System.getenv("ZALITH_VERSION_CODE") != null;
+	}
+
+	/** Launcher name for messages to the player. */
+	public static String launcherName() {
+		if (isZalith()) return "Zalith Launcher";
+		if (isAmethyst()) return "Amethyst";
+		return "the launcher";
 	}
 
 	/** Folder name used inside the jar for our JNI helper, or null if unsupported. */

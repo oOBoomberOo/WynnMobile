@@ -37,7 +37,7 @@ public class WynnMobile implements ClientModInitializer {
 			org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
 			LOGGER.info("WynnMobile mixin audit finished");
 		}
-		LOGGER.info("WynnMobile loaded (android={}, amethyst={}, touch active={})", Platform.isAndroid(), Platform.isAmethyst(), isActive());
+		LOGGER.info("WynnMobile loaded (android={}, launcher={}, touch active={})", Platform.isAndroid(), Platform.launcherName(), isActive());
 
 		//? if >=1.21.9 {
 		KeyMapping.Category category = KeyMapping.Category.MISC;

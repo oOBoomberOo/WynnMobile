@@ -39,7 +39,7 @@ TouchHud (one Pointer per finger)
 
 The JDK cannot open abstract-namespace sockets. So the mod ships a tiny JNI helper (`src/main/native/wmsock.c`). It uses raw syscalls and no libc, so it loads on Android without the NDK. It is built with clang for aarch64, armv7 and x86_64.
 
-Amethyst only opens the socket when a jar in `mods` has "touchcontroller" in its name, or "Force enable TouchController" is on. The mod retries every 10 seconds.
+Amethyst only opens the socket when a jar in `mods` has "touchcontroller" in its name, or "Force enable TouchController" is on. Zalith Launcher 2 speaks the same protocol (it uses TouchController's `proxy-client-android` 0.0.5), but only opens the socket when an enabled mod's Fabric ID is `touchcontroller`, read from the outer `fabric.mod.json` only (`GameLaunchFlow.checkMods`). So the all-versions jar's outer mod ID is `touchcontroller`; the per-version jars keep `wynnmobile` and work only in Amethyst. Both launchers decide at game start. The mod retries every 10 seconds.
 
 **Pointer ownership.** A new finger goes to the first match: hotbar, a visible button (topmost first), the joystick zone (left 42%), or the look area. It keeps that owner until it lifts. So one thumb can walk while the other aims.
 
