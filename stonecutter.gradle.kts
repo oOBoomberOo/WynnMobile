@@ -46,6 +46,7 @@ val universalJar = tasks.register("universalJar") {
 	val versionsDir = releaseDir.map { it.dir("versions") }
 	val icon = file("src/main/resources/assets/wynnmobile/icon.png")
 	val license = file("LICENSE")
+	inputs.files(releaseJars)
 	outputs.file(out)
 	doLast {
 		fun readJar(f: File): Map<String, ByteArray> = java.util.zip.ZipFile(f).use { z ->

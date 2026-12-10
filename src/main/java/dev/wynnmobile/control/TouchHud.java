@@ -470,6 +470,27 @@ public final class TouchHud {
 		float op = WMConfig.get().opacity;
 		float joyOp = joyHome != null && joyHome.opacity >= 0 ? joyHome.opacity : op;
 
+		// Draw above the whole vanilla HUD. Since 1.21.6 the game sorts what is drawn within one
+		// layer ("stratum") by texture and kind to batch it, so submission order alone does not put
+		// us on top: a new stratum does. Before 1.21.6 the HUD uses depth: every vanilla HUD layer is
+		// drawn 200 higher than the one before (chat ends up near 3000), while Fabric's HUD callback
+		// runs at 0, so lift everything above all of them (the GUI can see up to 10000).
+		//? if >=1.21.6 {
+		g.nextStratum();
+		//?} else {
+		/*Draw.push(g);
+		Draw.translate3(g, 5000);
+		*///?}
+		try {
+			renderLayer(g, w, h, op, joyOp);
+		} finally {
+			//? if <1.21.6 {
+			/*Draw.pop(g);
+			*///?}
+		}
+	}
+
+	private static void renderLayer(GuiGraphics g, float w, float h, float op, float joyOp) {
 		Targeting.render(g);
 
 		// Joystick
