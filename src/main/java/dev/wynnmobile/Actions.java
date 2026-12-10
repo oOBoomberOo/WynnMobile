@@ -33,6 +33,13 @@ public final class Actions {
 		}
 	}
 
+	/** Vanilla left click (attack / arm swing), exactly as the mouse button does it. */
+	public static void leftClick() {
+		Minecraft mc = mc();
+		if (mc.player == null || dev.wynnmobile.MC.screen() != null) return;
+		((MinecraftInvoker) mc).wynnmobile$startAttack();
+	}
+
 	/** Vanilla right click on whatever the crosshair points at (NPCs, chests, items). */
 	public static void useItem() {
 		Minecraft mc = mc();

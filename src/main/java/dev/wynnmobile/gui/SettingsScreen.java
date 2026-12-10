@@ -66,9 +66,16 @@ public class SettingsScreen extends WMScreen {
 		controls.rows.add(new Rows.Slider("Sprint push", "Push the joystick this far out to sprint.",
 			0.6f, 1f, 0.05f, () -> c.sprintThreshold, v -> c.sprintThreshold = v, v -> Math.round(v * 100) + "%"));
 		controls.rows.add(new Rows.Header("Buttons"));
-		controls.rows.add(new Rows.Choice("Next (dialogue) button", "Show the Next button only while an NPC is talking, or all the time.",
-			new String[] {"In dialogue", "Always"}, () -> c.nextOnlyInDialogue ? 0 : 1, i -> c.nextOnlyInDialogue = i == 0));
 		controls.rows.add(new Rows.Toggle("Vibration", "A short buzz when a button is pressed.", () -> c.haptics, v -> c.haptics = v));
+		controls.rows.add(new Rows.Header("Tap to perform"));
+		controls.rows.add(new Rows.Toggle("Tap NPC dialogue", "Tap the dialogue box to continue (one Shift), or tap a choice to pick it (its number key).",
+			() -> c.tapDialogue, v -> c.tapDialogue = v));
+		controls.rows.add(new Rows.Toggle("Pouch quick actions", "Tapping your ingredient or emerald pouch in a menu shows Open and Sell all bubbles above it.",
+			() -> c.pouchQuickActions, v -> c.pouchQuickActions = v));
+		controls.rows.add(new Rows.Toggle("Two-finger scroll", "Put two fingers down together and drag to scroll, like a trackpad. Never changes your hotbar slot.",
+			() -> c.twoFingerScroll, v -> c.twoFingerScroll = v));
+		controls.rows.add(new Rows.Toggle("Character screen controls", "Big Play and Choose buttons on Wynncraft's character selection and creation, in place of the combat controls.",
+			() -> c.characterScreenControls, v -> c.characterScreenControls = v));
 		controls.rows.add(new Rows.Header("Inventories"));
 		controls.rows.add(new Rows.Slider("Hold to pick up", "In menus a tap only selects an item and shows its tooltip. Hold this long to pick it up.",
 			0.2f, 0.8f, 0.05f, () -> c.inventoryHoldMs / 1000f, v -> c.inventoryHoldMs = Math.round(v * 1000), v -> String.format(java.util.Locale.ROOT, "%.2f s", v)));

@@ -37,8 +37,14 @@ public final class WMConfig {
 	public boolean holdToRepeatAttack = true;
 	public int attackRepeatTicks = 4;
 	public boolean haptics = true;
-	/** Show the Next (dialogue) button only while an NPC is talking. */
-	public boolean nextOnlyInDialogue = true;
+	/** Tap the dialogue box to continue (one Shift) and tap a choice to pick it (its number key). */
+	public boolean tapDialogue = true;
+	/** Tapping a pouch in a menu shows Open (and Sell all) bubbles. */
+	public boolean pouchQuickActions = true;
+	/** Two fingers held together and dragged scroll, like a trackpad. */
+	public boolean twoFingerScroll = true;
+	/** Wynncraft's character selection and creation get their own controls instead of the combat HUD. */
+	public boolean characterScreenControls = true;
 	/** Controller-style gyro aiming (Android only). */
 	public boolean gyroEnabled = true;
 	/** Only use the gyro while a finger is on Attack, a spell or the look area. */

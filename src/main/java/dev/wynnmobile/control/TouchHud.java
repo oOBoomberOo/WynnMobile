@@ -7,6 +7,7 @@ import dev.wynnmobile.combat.SpellCaster;
 import dev.wynnmobile.config.WMConfig;
 import dev.wynnmobile.gui.SettingsScreen;
 import dev.wynnmobile.target.Targeting;
+import dev.wynnmobile.wynn.CharacterScreen;
 import dev.wynnmobile.touch.ProxyClient;
 import dev.wynnmobile.touch.TouchEvent;
 import java.util.ArrayList;
@@ -20,11 +21,12 @@ import net.minecraft.world.phys.HitResult;
 
 /** Owns every on-screen control and routes fingers to them. */
 public final class TouchHud {
-	private static final Object JOYSTICK = new Object(), CAMERA = new Object(), HOTBAR = new Object(), IGNORED = new Object();
+	private static final Object JOYSTICK = new Object(), CAMERA = new Object(), HOTBAR = new Object(), IGNORED = new Object(), SWIPE = new Object();
 
 	private static final Map<Integer, Pointer> pointers = new HashMap<>();
 	private static final List<Control> controls = new ArrayList<>();
 	private static float lastW = -1, lastH = -1;
+	private static boolean wasInGame;
 	public static float unit = 20;
 
 	// Joystick state, read by the movement mixin.
@@ -49,6 +51,45 @@ public final class TouchHud {
 	}
 
 	private TouchHud() {}
+
+	/**
+	 * Something on screen that a plain tap (not a drag) can act on, such as Wynncraft's dialogue
+	 * box or a Wynntils HUD overlay. Checked in order when a finger lifts from the world (look area
+	 * or joystick side) without moving; the first that returns true takes the tap, otherwise the
+	 * tap faces the spot as before. One tap = one action.
+	 */
+	@FunctionalInterface
+	public interface TapHandler {
+		boolean tap(float x, float y);
+	}
+
+	public static final List<TapHandler> tapHandlers = new ArrayList<>();
+
+	static {
+		tapHandlers.add(dev.wynnmobile.wynn.DialogueTap::tap);
+	}
+
+	/**
+	 * Raw touches while a menu (screen) is open, in GUI pixels. The launcher also turns each touch
+	 * into mouse input for the screen; listeners add what a mouse can't do (two-finger scroll).
+	 */
+	@FunctionalInterface
+	public interface ScreenTouchListener {
+		void touch(TouchEvent e, float x, float y);
+	}
+
+	public static final List<ScreenTouchListener> screenTouchListeners = new ArrayList<>();
+
+	static {
+		screenTouchListeners.add(TouchHud::screenScroll);
+	}
+
+	private static void worldTap(float x, float y) {
+		for (TapHandler h : tapHandlers) {
+			if (h.tap(x, y)) return;
+		}
+		Targeting.tap(x, y);
+	}
 
 	// ---------------------------------------------------------------- setup
 
@@ -133,13 +174,6 @@ public final class TouchHud {
 		sneak.highlighted = () -> sneakToggled;
 		sneak.onPress = () -> sneakToggled = !sneakToggled;
 
-		Control next = add(new Control("dialogue", 0.6f, "Next"));
-		next.subLabel = () -> "talk";
-		next.color = 0x3A3420;
-		next.accent = 0xFFE082;
-		next.onPress = () -> sneakPulseTicks = 3;
-		next.visible = () -> !WMConfig.get().nextOnlyInDialogue || dev.wynnmobile.wynn.Dialogue.isActive();
-
 		Control special = add(new Control("special", 0.55f, "F"));
 		special.subLabel = () -> "ult";
 		special.onPress = () -> Actions.tapKey(mc.options.keySwapOffhand);
@@ -166,11 +200,6 @@ public final class TouchHud {
 		persp.visible = () -> !ActionCamera.isEnabled();
 		persp.onPress = () -> Actions.tapKey(mc.options.keyTogglePerspective);
 
-		Control scrollUp = add(new Control("scroll_prev", 0.36f, "<"));
-		scrollUp.onPress = () -> Actions.scroll(1);
-		Control scrollDown = add(new Control("scroll_next", 0.36f, ">"));
-		scrollDown.onPress = () -> Actions.scroll(-1);
-
 		Control gyro = add(new Control("gyro", 0.45f, "Gyro"));
 		gyro.square = true;
 		gyro.visible = () -> dev.wynnmobile.Platform.isAndroid();
@@ -183,6 +212,61 @@ public final class TouchHud {
 		Control settings = add(new Control("settings", 0.45f, "⚙"));
 		settings.square = true;
 		settings.onPress = () -> dev.wynnmobile.MC.setScreen(new SettingsScreen(null));
+
+		buildCharacterScreen();
+	}
+
+	/**
+	 * Wynncraft's character selection and creation are scenes in the world. There the combat HUD
+	 * makes no sense, so it is replaced by controls for exactly what those screens take:
+	 * selection: Play (left click), All characters (right click, opens the list);
+	 * creation: previous/next class (one scroll notch each), Choose (left click), Back (right click).
+	 */
+	private static void buildCharacterScreen() {
+		for (Control c : controls) {
+			if (c.id.equals("menu") || c.id.equals("settings")) continue;
+			java.util.function.BooleanSupplier normal = c.visible;
+			c.visible = () -> !CharacterScreen.active() && normal.getAsBoolean();
+		}
+		java.util.function.BooleanSupplier select = () -> CharacterScreen.mode() == CharacterScreen.Mode.SELECT;
+		java.util.function.BooleanSupplier create = () -> CharacterScreen.mode() == CharacterScreen.Mode.CREATE;
+
+		Control play = add(new Control("cs_play", 0.95f, "Play"));
+		play.editable = false;
+		play.color = 0x1E3A24;
+		play.accent = 0x9CE29C;
+		play.visible = select;
+		play.onPress = Actions::leftClick;
+
+		Control list = add(new Control("cs_list", 0.85f, "List"));
+		list.editable = false;
+		list.subLabel = () -> "characters";
+		list.visible = select;
+		list.onPress = Actions::useItem;
+
+		Control choose = add(new Control("cc_choose", 0.95f, "Choose"));
+		choose.editable = false;
+		choose.color = 0x1E3A24;
+		choose.accent = 0x9CE29C;
+		choose.visible = create;
+		choose.onPress = Actions::leftClick;
+
+		Control back = add(new Control("cc_back", 0.6f, "Back"));
+		back.editable = false;
+		back.visible = () -> create.getAsBoolean() && CharacterScreen.canReturn();
+		back.onPress = Actions::useItem;
+
+		Control prev = add(new Control("cc_prev", 0.8f, "<"));
+		prev.editable = false;
+		prev.square = true;
+		prev.visible = create;
+		prev.onPress = () -> Actions.scroll(1);
+
+		Control next = add(new Control("cc_next", 0.8f, ">"));
+		next.editable = false;
+		next.square = true;
+		next.visible = create;
+		next.onPress = () -> Actions.scroll(-1);
 	}
 
 	/** Default positions, expressed relative to screen corners in layout units. */
@@ -199,14 +283,15 @@ public final class TouchHud {
 			case "interact" -> frac(ax - 4.9f * u, ay - 0.6f * u, w, h);
 			case "special" -> frac(w - 0.8f * u, ay - 4.6f * u, w, h);
 			case "sneak" -> frac(4.4f * u, h - 1.0f * u, w, h);
-			case "dialogue" -> frac(5.4f * u, h - 2.3f * u, w, h);
 			case "menu" -> frac(0.75f * u, 0.75f * u, w, h);
 			case "inventory" -> frac(1.85f * u, 0.75f * u, w, h);
 			case "chat" -> frac(2.95f * u, 0.75f * u, w, h);
 			case "camera" -> frac(4.05f * u, 0.75f * u, w, h);
 			case "perspective" -> frac(5.15f * u, 0.75f * u, w, h);
-			case "scroll_prev" -> frac(w / 2f - 91 - 0.55f * u, h - 11, w, h);
-			case "scroll_next" -> frac(w / 2f + 91 + 0.55f * u, h - 11, w, h);
+			case "cs_play", "cc_choose" -> frac(w / 2f - 1.2f * u, h - 2.4f * u, w, h);
+			case "cs_list", "cc_back" -> frac(w / 2f + 1.3f * u, h - 2.4f * u, w, h);
+			case "cc_prev" -> frac(1.3f * u, h / 2f, w, h);
+			case "cc_next" -> frac(w - 1.3f * u, h / 2f, w, h);
 			case "gyro" -> frac(7.35f * u, 0.75f * u, w, h);
 			case "settings" -> frac(6.25f * u, 0.75f * u, w, h);
 			case "joystick" -> frac(2.4f * u, h - 2.6f * u, w, h);
@@ -263,14 +348,33 @@ public final class TouchHud {
 		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 		if (w != lastW || h != lastH) layout(w, h);
 
+		boolean inScreen = WynnMobile.isActive() && dev.wynnmobile.MC.screen() != null;
+		if (inGame != wasInGame) TwoFingerScroll.clear();
+		wasInGame = inGame;
 		if (proxy != null) {
 			TouchEvent e;
 			while ((e = proxy.events().poll()) != null) {
+				if (inScreen) {
+					for (ScreenTouchListener l : screenTouchListeners) l.touch(e, e.x() * w, e.y() * h);
+					continue;
+				}
 				if (!inGame) continue;
 				switch (e.type()) {
-					case DOWN_OR_MOVE -> pointer(e.id(), e.x() * w, e.y() * h);
-					case UP -> up(e.id());
-					case CLEAR -> clear();
+					case DOWN_OR_MOVE -> {
+						// Two-finger scroll in the world only where Wynncraft uses the wheel: character creation.
+						if (CharacterScreen.mode() == CharacterScreen.Mode.CREATE) {
+							TwoFingerScroll.move(e.id(), e.x() * w, e.y() * h, w, h, TouchHud::freeForScroll, () -> {});
+						}
+						pointer(e.id(), e.x() * w, e.y() * h);
+					}
+					case UP -> {
+						up(e.id());
+						TwoFingerScroll.up(e.id());
+					}
+					case CLEAR -> {
+						clear();
+						TwoFingerScroll.clear();
+					}
 				}
 			}
 		}
@@ -322,6 +426,10 @@ public final class TouchHud {
 				return;
 			}
 		}
+		if (CharacterScreen.active()) {
+			p.owner = SWIPE; // no joystick or camera on the character screens: swipes switch class
+			return;
+		}
 		// Joystick zone: left part of the screen
 		WMConfig cfg = WMConfig.get();
 		if (p.x < w * cfg.joystickZoneWidth && p.y > h * (1 - cfg.joystickZoneHeight) && joyPointer == null) {
@@ -362,7 +470,7 @@ public final class TouchHud {
 		if (p.owner == JOYSTICK) {
 			// A quick tap on the joystick side is a tap on the world, not a move (things you want
 			// to face often end up on the left of the screen once the camera is turned).
-			if (p.isTap()) Targeting.tap(p.x, p.y);
+			if (p.isTap()) worldTap(p.x, p.y);
 			joyPointer = null;
 			moveX = moveY = 0;
 			sprint = false;
@@ -371,10 +479,37 @@ public final class TouchHud {
 				joyCy = joyHome.y * lastH;
 			}
 		} else if (p.owner == CAMERA) {
-			if (p.isTap()) Targeting.tap(p.x, p.y);
+			if (p.isTap()) worldTap(p.x, p.y);
+		} else if (p.owner == SWIPE) {
+			// Character creation: a sideways swipe browses classes, one notch per swipe.
+			float dx = p.x - p.startX, dy = p.y - p.startY;
+			if (CharacterScreen.mode() == CharacterScreen.Mode.CREATE && !TwoFingerScroll.wasUsed(p.id)
+				&& Math.abs(dx) > 1.5f * unit && Math.abs(dx) > 1.5f * Math.abs(dy)) {
+				Actions.scroll(dx < 0 ? -1 : 1);
+				Actions.haptic();
+			}
 		} else if (p.owner instanceof Control c) {
 			c.heldBy = null;
 			c.onRelease.run();
+		}
+	}
+
+	/** Two-finger scroll may start where no button, joystick or hotbar is. */
+	private static boolean freeForScroll(float x, float y) {
+		if (y >= lastH - 23 && Math.abs(x - lastW / 2) <= 91) return false;
+		for (Control c : controls) if (c.isVisible() && c.contains(x, y)) return false;
+		return true;
+	}
+
+	private static void screenScroll(TouchEvent e, float x, float y) {
+		Minecraft mc = Minecraft.getInstance();
+		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+		switch (e.type()) {
+			case DOWN_OR_MOVE -> TwoFingerScroll.move(e.id(), x, y, w, h,
+				(fx, fy) -> dev.wynnmobile.MC.screen() != null && !dev.wynnmobile.gui.InventoryTouch.widgetAt(dev.wynnmobile.MC.screen(), fx, fy),
+				dev.wynnmobile.gui.InventoryTouch::cancelGesture);
+			case UP -> TwoFingerScroll.up(e.id());
+			case CLEAR -> TwoFingerScroll.clear();
 		}
 	}
 
@@ -403,7 +538,7 @@ public final class TouchHud {
 	private static void updateGyro(boolean inGame) {
 		Minecraft mc = Minecraft.getInstance();
 		WMConfig cfg = WMConfig.get();
-		boolean wanted = inGame && cfg.gyroEnabled;
+		boolean wanted = inGame && !CharacterScreen.active() && cfg.gyroEnabled;
 		dev.wynnmobile.gyro.GyroAim.setWanted(wanted);
 		if (!wanted) return;
 		float[] d = dev.wynnmobile.gyro.GyroAim.poll();
@@ -492,7 +627,13 @@ public final class TouchHud {
 	private static void renderLayer(GuiGraphics g, float w, float h, float op, float joyOp) {
 		Targeting.render(g);
 
+		dev.wynnmobile.wynn.DialogueTap.render(g, op);
+
 		// Joystick
+		if (CharacterScreen.active()) {
+			renderControls(g, op);
+			return;
+		}
 		boolean held = joyPointer != null;
 		float base = held ? joyOp : joyOp * 0.5f;
 		Draw.disc(g, joyCx, joyCy, joyR, Draw.alpha(0x1E2230, base * 0.6f));

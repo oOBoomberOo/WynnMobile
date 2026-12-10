@@ -122,6 +122,65 @@ public final class InventoryTouch {
 	private static void deselect() {
 		selected = null;
 		panel = null;
+		bubbles = null;
+	}
+
+	// ---- Quick actions (pouches) -----------------------------------------------------------
+
+	/** Floating bubbles over the selected item, for items with a one-tap job (pouches). */
+	private static QuickActions bubbles;
+	/** The second click of a two-click action, sent once the server has seen the first. */
+	private static Runnable pendingClick;
+	private static long pendingAt;
+	private static final long SECOND_CLICK_MS = 250;
+
+	private enum Pouch { NONE, INGREDIENT, EMERALD }
+
+	/** Wynncraft's pouches by name (as Wynntils' IngredientPouch/EmeraldPouchAnnotator match them). */
+	private static Pouch pouchOf(ItemStack stack) {
+		if (stack.isEmpty()) return Pouch.NONE;
+		String name = stack.getHoverName().getString().trim();
+		if (name.startsWith("Emerald Pouch")) return Pouch.EMERALD;
+		if (name.matches("[A-Za-z0-9]+(?:'s)? Pouch")) return Pouch.INGREDIENT;
+		return Pouch.NONE;
+	}
+
+	private static QuickActions bubblesFor(AbstractContainerScreen<?> s, Slot slot) {
+		if (!WMConfig.get().pouchQuickActions) return null;
+		List<QuickActions.Action> actions = switch (pouchOf(slot.getItem())) {
+			// The ingredient pouch opens with a left click; Shift right-click then left click sells everything in it.
+			case INGREDIENT -> List.of(
+				new QuickActions.Action("Open", QuickActions.GREEN, QuickActions.GREEN_FILL, () -> pouchClick(s, slot, false)),
+				new QuickActions.Action("Sell all", QuickActions.GOLD, QuickActions.GOLD_FILL, () -> {
+					click(s, slot, 1, QUICK_MOVE);
+					int index = slot.index;
+					pendingAt = System.currentTimeMillis() + SECOND_CLICK_MS;
+					pendingClick = () -> {
+						if (dev.wynnmobile.MC.screen() != s || index >= s.getMenu().slots.size()) return;
+						click(s, s.getMenu().slots.get(index), 0, PICKUP);
+					};
+					deselect();
+				}));
+			// The emerald pouch opens with a right click.
+			case EMERALD -> List.of(new QuickActions.Action("Open", QuickActions.GREEN, QuickActions.GREEN_FILL, () -> pouchClick(s, slot, true)));
+			case NONE -> null;
+		};
+		if (actions == null) return null;
+		ContainerScreenInvoker i = inv(s);
+		float x = i.wynnmobile$leftPos() + slot.x, y = i.wynnmobile$topPos() + slot.y;
+		return new QuickActions(actions, x - 2, y - 2, x + 18, y + 18);
+	}
+
+	private static void pouchClick(AbstractContainerScreen<?> s, Slot slot, boolean right) {
+		deselect();
+		if (slot.hasItem()) click(s, slot, right ? 1 : 0, PICKUP);
+	}
+
+	/** Called when a two-finger scroll starts: forget the finger's gesture so it does nothing. */
+	public static void cancelGesture() {
+		if (state != State.IDLE) state = State.SWALLOW;
+		tapWaiting = false;
+		spread.clear();
 	}
 
 	/** Called by the tooltip mixins: hide the hover tooltip whenever touch controls run. */
@@ -154,7 +213,7 @@ public final class InventoryTouch {
 	}
 
 	/** A child widget (our close button, the recipe book...) under the point; slots don't count. */
-	private static boolean widgetAt(Screen s, double x, double y) {
+	public static boolean widgetAt(Screen s, double x, double y) {
 		var child = s.getChildAt(x, y);
 		//? if >=26.4 {
 		/*if (child.isPresent() && child.get() instanceof net.minecraft.client.gui.components.inventory.SlotGroup) return false;
@@ -186,6 +245,12 @@ public final class InventoryTouch {
 		fingerX = x;
 		fingerY = y;
 		passThrough = false;
+		if (bubbles != null && bubbles.hit(x, y) >= 0) {
+			tapWaiting = false;
+			bubbles.tap(x, y);
+			state = State.SWALLOW;
+			return false;
+		}
 		if (tapWaiting && System.currentTimeMillis() - waitAt < DOUBLE_MS) {
 			// Second tap of a double tap while an item is selected: Shift right-click it.
 			tapWaiting = false;
@@ -311,7 +376,7 @@ public final class InventoryTouch {
 			return;
 		}
 		if (selected == null) {
-			if (slot != null && slot.hasItem()) select(slot, now);
+			if (slot != null && slot.hasItem()) select(s, slot, now);
 			return;
 		}
 		if (slot == selected && now - selectedAt < DOUBLE_MS) {
@@ -336,7 +401,7 @@ public final class InventoryTouch {
 			return;
 		}
 		if (slot.hasItem() && !ItemStack.isSameItemSameComponents(slot.getItem(), sel.getItem())) {
-			select(slot, System.currentTimeMillis());
+			select(s, slot, System.currentTimeMillis());
 			return;
 		}
 		// Move the selected stack to the tapped slot (empty, or the same item to stack onto).
@@ -350,9 +415,10 @@ public final class InventoryTouch {
 		return panel != null && x >= panel[0] && x < panel[2] && y >= panel[1] && y < panel[3];
 	}
 
-	private static void select(Slot slot, long now) {
+	private static void select(AbstractContainerScreen<?> s, Slot slot, long now) {
 		selected = slot;
 		selectedAt = now;
+		bubbles = bubblesFor(s, slot);
 	}
 
 	/** Holding still long enough: pick the item up, or (while holding one) place one item. */
@@ -388,6 +454,11 @@ public final class InventoryTouch {
 	// ---- Drawing -------------------------------------------------------------------------
 
 	private static void afterRender(GuiGraphics g, AbstractContainerScreen<?> s) {
+		if (pendingClick != null && System.currentTimeMillis() >= pendingAt) {
+			Runnable r = pendingClick;
+			pendingClick = null;
+			r.run();
+		}
 		track(s);
 		if (selected != null && !selected.hasItem()) deselect();
 		long now = System.currentTimeMillis();
@@ -418,6 +489,17 @@ public final class InventoryTouch {
 		}
 		drawHint(g, s, font);
 		drawTooltip(g, s, font);
+		if (bubbles != null && selected != null) {
+			//? if >=1.21.6 {
+			g.nextStratum();
+			//?}
+			Draw.push(g);
+			//? if <1.21.6 {
+			/*Draw.translate3(g, 500);
+			*///?}
+			bubbles.render(g, s.width, s.height);
+			Draw.pop(g);
+		}
 	}
 
 	/** One faint line in the bottom-left corner naming what the next gestures do. */

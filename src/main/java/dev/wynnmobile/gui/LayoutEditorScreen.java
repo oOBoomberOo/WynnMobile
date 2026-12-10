@@ -74,7 +74,7 @@ public class LayoutEditorScreen extends WMScreen {
 		selectedJoystick = false;
 		for (int i = TouchHud.controls().size() - 1; i >= 0; i--) {
 			Control c = TouchHud.controls().get(i);
-			if (c.contains((float) mx, (float) my)) {
+			if (c.editable && c.contains((float) mx, (float) my)) {
 				selected = c;
 				break;
 			}
@@ -124,6 +124,7 @@ public class LayoutEditorScreen extends WMScreen {
 		}
 		float global = WMConfig.get().opacity;
 		for (Control c : TouchHud.controls()) {
+			if (!c.editable) continue;
 			float own = c.placement.opacity >= 0 ? c.placement.opacity : global;
 			float a = c.placement.hidden ? Math.min(0.25f, own) : own;
 			c.draw(g, a);

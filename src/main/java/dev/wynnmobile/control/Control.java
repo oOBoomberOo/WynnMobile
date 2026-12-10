@@ -16,6 +16,8 @@ public class Control {
 	public int color = 0x2A2F3A;
 	public int accent = 0xFFFFFF;
 	public boolean square;
+	/** Shown in the layout editor (screen-specific controls, like the character screen's, are not). */
+	public boolean editable = true;
 	/** Touch area as a multiple of the drawn radius. */
 	public float touchScale = 1.15f;
 	public Runnable onPress = () -> {};

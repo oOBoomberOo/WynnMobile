@@ -37,10 +37,14 @@ Turn on the action camera for a fixed view from above and behind, like a twin-st
 ### Gyro aiming
 Turn or tilt your phone to aim. In first person it turns the camera. In the action camera it turns your character.
 
-### Talk to NPCs
-When an NPC is talking, a **Next** button continues the dialogue.
+### Tap to perform
+Things on screen do their job when you tap them, and the mod sends the keys Wynncraft expects. One tap is always one action.
+- **NPC dialogue:** tap the dialogue box to continue (one Shift press). When the NPC offers choices, tap one to pick it (it presses that choice's number key). A soft outline and a small "Tap to continue" label show when the box is tappable.
+- **Pouches:** tap your ingredient pouch in a menu and **Open** and **Sell all** bubbles float above it. The emerald pouch gets **Open**.
+- **Two-finger scroll:** put two fingers down together, side by side, and drag to scroll, like a trackpad. It only starts when both fingers land at the same moment, close together and away from buttons, so walking and aiming at the same time never scrolls. It never changes your hotbar slot.
+- **Character screens:** on Wynncraft's character selection the combat buttons make way for **Play** and **All characters**. In character creation you get big **<** and **>** arrows (or swipe sideways), **Choose** and **Back**.
 
-<img src="docs/media/dialogue-next-button.gif" width="640" alt="The Next button during dialogue">
+Each of these can be switched off under Settings > Controls > Tap to perform.
 
 ### Use items and menus
 - A **Use** button appears when you look at an NPC, a mob or a chest, or when you hold a scroll, a potion, food or another usable item.
@@ -85,10 +89,8 @@ A red **single-touch mode** banner means multi-touch is off. In Amethyst, open *
 | 1 to 4 | Cast a spell. |
 | Jump | Jump. |
 | Sneak | Tap to sneak, tap again to stop. |
-| Next | Continue NPC dialogue. |
 | Use | Use the item in your hand, or what you look at. |
 | F | Swap hands key, for Wynncraft abilities. |
-| < and > | Scroll, for example in Wynncraft's class selection. |
 | Hotbar | Tap a slot to pick it. |
 | Esc, Inv, Chat | Pause menu, inventory, chat. |
 | Cam | Turn the action camera on or off. |
