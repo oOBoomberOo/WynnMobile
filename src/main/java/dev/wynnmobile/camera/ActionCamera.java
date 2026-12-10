@@ -114,13 +114,13 @@ public final class ActionCamera {
 
 	public static float distance() {
 		// Never further than vanilla F5 (4 blocks), mounted or not, so it shows nothing F5 could not.
-		return Mth.clamp(WMConfig.get().actionDistance, 2f, MAX_DISTANCE);
+		return Math.clamp(WMConfig.get().actionDistance, 2f, MAX_DISTANCE);
 	}
 
 	public static void orbit(float dx, float dy) {
 		float s = WMConfig.get().lookSensitivity;
 		camYaw += dx * s;
-		camPitch = Mth.clamp(camPitch + dy * s * 0.5f, 15f, 75f);
+		camPitch = Math.clamp(camPitch + dy * s * 0.5f, 15f, 75f);
 	}
 
 	public static void aimFromDrag(float dx, float dy) {
@@ -156,7 +156,7 @@ public final class ActionCamera {
 		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
 		// Turn smoothly toward it over a few frames (see frame()), not in one jump.
 		turnYaw = yaw;
-		turnPitch = Mth.clamp(pitch, -90, 90);
+		turnPitch = Math.clamp(pitch, -90f, 90f);
 		turning = true;
 		lastFrameNs = 0;
 		// Each tap turns at a slightly different speed (player's choice). The end point is always
@@ -254,7 +254,7 @@ public final class ActionCamera {
 	private static void setFacing(LocalPlayer p, float yaw, float pitch) {
 		// Turn quickly but not instantly so it reads as a character turning, not a snap.
 		float current = p.getYRot();
-		float next = current + Mth.clamp(Mth.wrapDegrees(yaw - current), -60f, 60f);
+		float next = current + Math.clamp(Mth.wrapDegrees(yaw - current), -60f, 60f);
 		p.setYRot(next);
 		p.setYHeadRot(next);
 		p.setXRot(pitch);

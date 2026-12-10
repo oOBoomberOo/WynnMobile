@@ -37,10 +37,15 @@ public final class GuiHelpers {
 				});
 			}
 			if (screen instanceof AbstractContainerScreen<?>) {
+				//? if >=1.21.9 {
 				ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+					double mx = event.x(), my = event.y();
+				//?} else {
+				/*ScreenMouseEvents.allowMouseClick(screen).register((s, mx, my, button) -> {
+				*///?}
 					if (!dropMode) return true;
 					ContainerScreenInvoker inv = (ContainerScreenInvoker) s;
-					Slot slot = inv.wynnmobile$getHoveredSlot(event.x(), event.y());
+					Slot slot = inv.wynnmobile$getHoveredSlot(mx, my);
 					if (slot == null || !slot.hasItem()) return true;
 					inv.wynnmobile$slotClicked(slot, slot.index, 0, ClickType.THROW);
 					return false;

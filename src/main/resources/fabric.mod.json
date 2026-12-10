@@ -10,6 +10,6 @@
   "environment": "client",
   "entrypoints": { "client": ["dev.wynnmobile.WynnMobile"], "modmenu": ["dev.wynnmobile.compat.ModMenuIntegration"] },
   "mixins": ["wynnmobile.mixins.json"],
-  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "fabric-api": "*", "java": ">=21" },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "${minecraft}", "fabric-api": "*", "java": ">=${java}" },
   "suggests": { "modmenu": "*" }
 }

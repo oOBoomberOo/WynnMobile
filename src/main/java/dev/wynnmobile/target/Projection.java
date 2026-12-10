@@ -17,7 +17,7 @@ public final class Projection {
 
 	public static void update() {
 		Minecraft mc = Minecraft.getInstance();
-		Camera cam = mc.gameRenderer.getMainCamera();
+		Camera cam = dev.wynnmobile.MC.camera();
 		if (!cam.isInitialized()) return;
 		pos = cam.position();
 		Vector3fc f = cam.forwardVector(), u = cam.upVector(), l = cam.leftVector();

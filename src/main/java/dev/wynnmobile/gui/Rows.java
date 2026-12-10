@@ -164,11 +164,11 @@ final class Rows {
 
 	/** Descriptions use a slightly smaller font so cards stay compact. */
 	static void drawSmall(GuiGraphics g, Font font, FormattedCharSequence s, int x, int y, int color) {
-		g.pose().pushMatrix();
-		g.pose().translate(x, y);
-		g.pose().scale(0.85f, 0.85f);
+		dev.wynnmobile.control.Draw.push(g);
+		dev.wynnmobile.control.Draw.translate(g, x, y);
+		dev.wynnmobile.control.Draw.scale(g, 0.85f);
 		g.drawString(font, s, 0, 0, color, false);
-		g.pose().popMatrix();
+		dev.wynnmobile.control.Draw.pop(g);
 	}
 
 	static final class Toggle extends Option {

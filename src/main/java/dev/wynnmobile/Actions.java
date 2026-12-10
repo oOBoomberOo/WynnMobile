@@ -23,7 +23,7 @@ public final class Actions {
 	/** Basic attack: left click for most classes, right click for archers (Wynncraft convention). */
 	public static void basicAttack() {
 		Minecraft mc = mc();
-		if (mc.player == null || mc.screen != null) return;
+		if (mc.player == null || dev.wynnmobile.MC.screen() != null) return;
 		// Archers attack with right click. Send the bare use-item packet (like Wynntils does) so the
 		// client does not start a vanilla "drink potion" animation on Wynncraft's potion-based weapons.
 		if (ClassDetector.isArcher()) {
@@ -36,14 +36,21 @@ public final class Actions {
 	/** Vanilla right click on whatever the crosshair points at (NPCs, chests, items). */
 	public static void useItem() {
 		Minecraft mc = mc();
-		if (mc.player == null || mc.screen != null) return;
+		if (mc.player == null || dev.wynnmobile.MC.screen() != null) return;
 		((MinecraftInvoker) mc).wynnmobile$startUseItem();
 	}
 
 	/** A raw left click as Wynncraft's spell input sees it: an arm swing. */
 	public static void spellLeftClick() {
 		Minecraft mc = mc();
-		if (mc.player != null) mc.player.swing(InteractionHand.MAIN_HAND);
+		if (mc.player == null) return;
+		//? if >=26.3 {
+		/*// 26.3 split the arm swing (animation only) from the packet that tells the server about it.
+		mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
+		mc.player.connection.send(net.minecraft.network.protocol.game.ServerboundPunchPacket.INSTANCE);
+		*///?} else {
+		mc.player.swing(InteractionHand.MAIN_HAND);
+		//?}
 	}
 
 	/** A raw right click as Wynncraft's spell input sees it: a use-item packet. */
@@ -73,7 +80,12 @@ public final class Actions {
 
 	public static void selectHotbar(int slot) {
 		Minecraft mc = mc();
-		if (mc.player != null && slot >= 0 && slot < 9) mc.player.getInventory().setSelectedSlot(slot);
+		if (mc.player == null || slot < 0 || slot >= 9) return;
+		//? if >=1.21.5 {
+		mc.player.getInventory().setSelectedSlot(slot);
+		//?} else {
+		/*mc.player.getInventory().selected = slot;
+		*///?}
 	}
 
 	public static void haptic() {

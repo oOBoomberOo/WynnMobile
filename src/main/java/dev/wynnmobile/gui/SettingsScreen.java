@@ -11,15 +11,13 @@ import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
  * The settings app: a tab bar on the left, a scrolling list of clearly labelled options on the
  * right. Everything is drawn by hand so it is large, touch friendly and explains itself.
  */
-public class SettingsScreen extends Screen {
+public class SettingsScreen extends WMScreen {
 	private static int lastTab;
 
 	private final Screen parent;
@@ -105,17 +103,17 @@ public class SettingsScreen extends Screen {
 			"Calibrate", () -> {
 				GyroAim.calibrateNow();
 				onClose();
-				minecraft.setScreen(null);
+				dev.wynnmobile.MC.setScreen(null);
 			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && !GyroAim.usesRotationSensor() && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Action("Record gyro test", "For troubleshooting: tap, then for 10 seconds turn the phone left and right, then tilt it up and down. Saves a file in the game folder to send to the developer.",
 			"Record", () -> {
 				GyroAim.onRecordingSaved = path -> {
 					var p = net.minecraft.client.Minecraft.getInstance().player;
-					if (p != null) p.displayClientMessage(Component.literal("\u00a7eGyro recording saved: \u00a7f" + path), false);
+					if (p != null) p.displayClientMessage(Component.literal("\u00a7eGyro recording saved: \u00a7f" + path)/*?if <26.1 {*/, false/*?}*/);
 				};
 				GyroAim.startRecording(10);
 				onClose();
-				minecraft.setScreen(null);
+				dev.wynnmobile.MC.setScreen(null);
 			}).enabledWhen(() -> c.gyroEnabled && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Header("Feedback"));
 		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
@@ -130,7 +128,7 @@ public class SettingsScreen extends Screen {
 		buttons.rows.add(new Rows.Action("Edit layout", "Drag buttons to move them. Select one to resize it, change its opacity or hide it.",
 			"Open editor", () -> {
 				WMConfig.save();
-				minecraft.setScreen(new LayoutEditorScreen(this));
+				dev.wynnmobile.MC.setScreen(new LayoutEditorScreen(this));
 			}));
 		buttons.rows.add(new Rows.Action("Reset layout", "Put every button back in its default place, size and opacity.",
 			"Reset", () -> {
@@ -194,13 +192,13 @@ public class SettingsScreen extends Screen {
 	// ------------------------------------------------------------------ render
 
 	@Override
-	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+	protected void drawBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
 		g.fill(0, 0, width, height, 0xF20B0D12);
 	}
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-		super.render(g, mouseX, mouseY, partial);
+	protected void drawScreen(GuiGraphics g, int mouseX, int mouseY, float partial) {
+		drawWidgets(g, mouseX, mouseY, partial);
 		// header
 		g.fill(0, 0, width, headerH, Theme.HEADER);
 		g.fill(0, headerH - 1, width, headerH, Theme.LINE);
@@ -276,8 +274,7 @@ public class SettingsScreen extends Screen {
 	// ------------------------------------------------------------------ input
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-		double mx = e.x(), my = e.y();
+	protected boolean onClick(double mx, double my, int button) {
 		if (System.currentTimeMillis() - openedAt < 300) return true; // the touch that opened this menu
 		if (Theme.inside(mx, my, doneX(), 4, 54, 18)) {
 			onClose();
@@ -311,29 +308,29 @@ public class SettingsScreen extends Screen {
 			}
 			return true;
 		}
-		return super.mouseClicked(e, doubleClick);
+		return false;
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+	protected boolean onDrag(double ex, double ey, int button, double dx, double dy) {
 		if (draggingSlider != null) {
-			draggingSlider.dragTo(e.x());
+			draggingSlider.dragTo(ex);
 			return true;
 		}
 		if (pressing) {
-			if (!scrolling && Math.abs(e.y() - pressY) > 5) scrolling = true;
+			if (!scrolling && Math.abs(ey - pressY) > 5) scrolling = true;
 			if (scrolling) {
-				scroll -= (float) (e.y() - lastDragY);
+				scroll -= (float) (ey - lastDragY);
 				scroll = Math.max(0, Math.min(maxScroll, scroll));
 			}
-			lastDragY = e.y();
+			lastDragY = ey;
 			return true;
 		}
-		return super.mouseDragged(e, dx, dy);
+		return false;
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent e) {
+	protected boolean onRelease(double ex, double ey, int button) {
 		if (draggingSlider != null) {
 			draggingSlider = null;
 			pressing = false;
@@ -341,11 +338,11 @@ public class SettingsScreen extends Screen {
 		}
 		if (pressing) {
 			pressing = false;
-			if (!scrolling && pressedRow != null && pressedRow.contains(e.x(), e.y())) pressedRow.click(e.x(), e.y());
+			if (!scrolling && pressedRow != null && pressedRow.contains(ex, ey)) pressedRow.click(ex, ey);
 			pressedRow = null;
 			return true;
 		}
-		return super.mouseReleased(e);
+		return false;
 	}
 
 	@Override
@@ -356,14 +353,9 @@ public class SettingsScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent e) {
-		return super.keyPressed(e);
-	}
-
-	@Override
 	public void onClose() {
 		WMConfig.save();
 		TouchHud.resetLayoutCache();
-		minecraft.setScreen(parent);
+		dev.wynnmobile.MC.setScreen(parent);
 	}
 }

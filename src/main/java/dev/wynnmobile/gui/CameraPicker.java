@@ -61,7 +61,7 @@ final class CameraPicker extends Rows.Row {
 			boolean sel = i == selected;
 			boolean hover = c.hover(cx, cy, cardW, cardH);
 			g.fill(cx, cy, cx + cardW, cy + cardH, hover && !sel ? Theme.CARD_HOVER : Theme.CARD);
-			if (sel) g.renderOutline(cx, cy, cardW, cardH, Theme.ACCENT);
+			if (sel) dev.wynnmobile.control.Draw.outline(g, cx, cy, cardW, cardH, Theme.ACCENT);
 			Font f = c.font();
 			g.drawString(f, i == 0 ? "First person" : "Action camera", cx + 7, cy + 6, Theme.TEXT, false);
 			String tag = sel ? "IN USE" : "Tap to use";
@@ -108,7 +108,7 @@ final class CameraPicker extends Rows.Row {
 	// ---------------------------------------------------------------- previews
 
 	private static float ease(float t) {
-		t = Mth.clamp(t, 0, 1);
+		t = Math.clamp(t, 0f, 1f);
 		return t * t * (3 - 2 * t);
 	}
 
@@ -158,7 +158,7 @@ final class CameraPicker extends Rows.Row {
 		boolean hit = phase == 2 && t > 0.3f && t < 0.5f;
 		g.fill(mx, my, mx + mw, my + mh, hit ? 0xFFFF6060 : 0xFF6D4C41);
 		g.fill(mx + 1, my - 6, mx + mw - 1, my, hit ? 0xFFFF8080 : 0xFF8D6E63);
-		if (inAim) g.renderOutline(mx - 1, my - 7, mw + 2, mh + 8, 0xFFFF4A4A);
+		if (inAim) dev.wynnmobile.control.Draw.outline(g, mx - 1, my - 7, mw + 2, mh + 8, 0xFFFF4A4A);
 		// crosshair
 		int chx = x + w / 2, chy = y + h / 2 - 4;
 		g.fill(chx - 4, chy, chx + 5, chy + 1, 0xFFFFFFFF);

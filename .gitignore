@@ -7,3 +7,4 @@ out/
 
 # Local dev and test helpers
 tools/
+versions/

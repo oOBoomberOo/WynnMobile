@@ -20,13 +20,22 @@ public abstract class KeyboardInputMixin extends ClientInput {
 		if (!WynnMobile.isActive()) return;
 		float jx = TouchHud.moveX, jy = TouchHud.moveY;
 		boolean action = ActionCamera.isActive();
+		//? if >=1.21.5 {
 		Vec2 move = this.moveVector;
+		//?} else {
+		/*Vec2 move = new Vec2(this.leftImpulse, this.forwardImpulse);
+		*///?}
 		if (jx != 0 || jy != 0) {
 			move = action ? ActionCamera.movement(jx, jy) : new Vec2(-jx, jy);
 		} else if (action) {
 			ActionCamera.movement(0, 0);
 		}
+		//? if >=1.21.5 {
 		this.moveVector = move;
+		//?} else {
+		/*this.leftImpulse = move.x;
+		this.forwardImpulse = move.y;
+		*///?}
 		Input k = this.keyPresses;
 		boolean sprint = k.sprint() || (TouchHud.sprint && (!action || ActionCamera.sprintAllowed()));
 		this.keyPresses = new Input(

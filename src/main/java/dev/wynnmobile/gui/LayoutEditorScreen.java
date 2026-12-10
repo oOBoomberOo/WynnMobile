@@ -7,11 +7,10 @@ import dev.wynnmobile.control.TouchHud;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Drag any control to move it; select one to resize or hide it. */
-public class LayoutEditorScreen extends Screen {
+public class LayoutEditorScreen extends WMScreen {
 	private final Screen parent;
 	private Control selected;
 	private boolean selectedJoystick, dragging;
@@ -65,9 +64,12 @@ public class LayoutEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick)) return true;
-		double mx = event.x(), my = event.y();
+	protected boolean widgetsFirst() {
+		return true;
+	}
+
+	@Override
+	protected boolean onClick(double mx, double my, int button) {
 		selected = null;
 		selectedJoystick = false;
 		for (int i = TouchHud.controls().size() - 1; i >= 0; i--) {
@@ -93,25 +95,25 @@ public class LayoutEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+	protected boolean onDrag(double ex, double ey, int button, double dx, double dy) {
 		WMConfig.Placement p = selectedPlacement();
 		if (dragging && p != null) {
-			p.x = (float) Math.max(0.02, Math.min(0.98, (event.x() + grabDx) / width));
-			p.y = (float) Math.max(0.02, Math.min(0.98, (event.y() + grabDy) / height));
+			p.x = (float) Math.max(0.02, Math.min(0.98, (ex + grabDx) / width));
+			p.y = (float) Math.max(0.02, Math.min(0.98, (ey + grabDy) / height));
 			TouchHud.layout(width, height);
 			return true;
 		}
-		return super.mouseDragged(event, dx, dy);
+		return false;
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
+	protected boolean onRelease(double ex, double ey, int button) {
 		dragging = false;
-		return super.mouseReleased(event);
+		return false;
 	}
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+	protected void drawScreen(GuiGraphics g, int mouseX, int mouseY, float partial) {
 		g.fill(0, 0, width, height, 0x88000000);
 		WMConfig.Placement jp = TouchHud.joystickPlacement();
 		if (jp != null) {
@@ -124,10 +126,10 @@ public class LayoutEditorScreen extends Screen {
 		for (Control c : TouchHud.controls()) {
 			float own = c.placement.opacity >= 0 ? c.placement.opacity : global;
 			float a = c.placement.hidden ? Math.min(0.25f, own) : own;
-			c.render(g, a);
+			c.draw(g, a);
 			if (c == selected) Draw.ring(g, c.cx, c.cy, c.r + 3, 0xFFFFD54F);
 		}
-		super.render(g, mouseX, mouseY, partial);
+		drawWidgets(g, mouseX, mouseY, partial);
 		WMConfig.Placement sp = selectedPlacement();
 		String info = sp == null ? "Drag controls to move them. Tap one to select it."
 			: String.format("Selected: size %d%%, opacity %d%%%s", Math.round(sp.size * 100),
@@ -136,11 +138,11 @@ public class LayoutEditorScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {}
+	protected void drawBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {}
 
 	@Override
 	public void onClose() {
 		WMConfig.save();
-		minecraft.setScreen(parent);
+		dev.wynnmobile.MC.setScreen(parent);
 	}
 }

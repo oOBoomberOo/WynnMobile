@@ -182,7 +182,7 @@ public final class TouchHud {
 
 		Control settings = add(new Control("settings", 0.45f, "⚙"));
 		settings.square = true;
-		settings.onPress = () -> mc.setScreen(new SettingsScreen(null));
+		settings.onPress = () -> dev.wynnmobile.MC.setScreen(new SettingsScreen(null));
 	}
 
 	/** Default positions, expressed relative to screen corners in layout units. */
@@ -259,7 +259,7 @@ public final class TouchHud {
 	public static void frame() {
 		Minecraft mc = Minecraft.getInstance();
 		ProxyClient proxy = WynnMobile.proxy();
-		boolean inGame = WynnMobile.isActive() && mc.screen == null && mc.player != null && mc.getOverlay() == null;
+		boolean inGame = WynnMobile.isActive() && dev.wynnmobile.MC.screen() == null && mc.player != null && !dev.wynnmobile.MC.overlayOpen();
 		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 		if (w != lastW || h != lastH) layout(w, h);
 
@@ -315,10 +315,10 @@ public final class TouchHud {
 			if (c.heldBy == null && c.isVisible() && c.contains(p.x, p.y)) {
 				p.owner = c;
 				c.heldBy = p;
-				var before = mc.screen;
+				var before = dev.wynnmobile.MC.screen();
 				c.onPress.run();
 				// The launcher also turns this touch into a mouse click; it must not land on the new menu.
-				if (mc.screen != before) screenOpenedAt = System.currentTimeMillis();
+				if (dev.wynnmobile.MC.screen() != before) screenOpenedAt = System.currentTimeMillis();
 				return;
 			}
 		}
@@ -464,7 +464,7 @@ public final class TouchHud {
 
 	public static void render(GuiGraphics g) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!WynnMobile.isActive() || mc.screen != null || mc.options.hideGui || mc.player == null) return;
+		if (!WynnMobile.isActive() || dev.wynnmobile.MC.screen() != null || dev.wynnmobile.MC.hudHidden() || mc.player == null) return;
 		float w = g.guiWidth(), h = g.guiHeight();
 		if (w != lastW || h != lastH) layout(w, h);
 		float op = WMConfig.get().opacity;
@@ -502,7 +502,7 @@ public final class TouchHud {
 		int boxH = 16 + lines.size() * lineH + 4;
 		int x0 = (int) (w / 2 - boxW / 2), y0 = (int) (unit * 1.5f);
 		g.fill(x0, y0, x0 + boxW, y0 + boxH, 0xC0300000);
-		g.renderOutline(x0, y0, boxW, boxH, 0xFFFF5252);
+		dev.wynnmobile.control.Draw.outline(g, x0, y0, boxW, boxH, 0xFFFF5252);
 		g.drawCenteredString(font, "SINGLE-TOUCH MODE: only one finger works at a time", (int) (w / 2), y0 + 4, 0xFFFFD54F);
 		int y = y0 + 16;
 		for (var line : lines) {
@@ -513,7 +513,7 @@ public final class TouchHud {
 
 	public static void renderControls(GuiGraphics g, float opacity) {
 		for (Control c : controls()) {
-			if (c.isVisible()) c.render(g, c.placement != null && c.placement.opacity >= 0 ? c.placement.opacity : opacity);
+			if (c.isVisible()) c.draw(g, c.placement != null && c.placement.opacity >= 0 ? c.placement.opacity : opacity);
 		}
 	}
 }

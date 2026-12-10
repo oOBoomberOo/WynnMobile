@@ -10,11 +10,12 @@ import dev.wynnmobile.touch.ProxyClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+//? if >=1.21.6 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+//?}
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,9 +33,20 @@ public class WynnMobile implements ClientModInitializer {
 		WMConfig.load();
 		LOGGER.info("WynnMobile loaded (android={}, amethyst={}, touch active={})", Platform.isAndroid(), Platform.isAmethyst(), isActive());
 
-		toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.wynnmobile.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F8, KeyMapping.Category.MISC));
+		//? if >=1.21.9 {
+		KeyMapping.Category category = KeyMapping.Category.MISC;
+		//?} else {
+		/*String category = "key.categories.misc";
+		*///?}
+		toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.wynnmobile.toggle", InputConstants.KEY_F8, category));
 
+		//? if >=26.4 {
+		/*HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "touch_controls"), graphics -> TouchHud.render(graphics));
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "touch_controls"), (graphics, delta) -> TouchHud.render(graphics));
+		//?} else {
+		/*net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((graphics, delta) -> TouchHud.render(graphics));
+		*///?}
 		ClientTickEvents.END_CLIENT_TICK.register(WynnMobile::tick);
 		GuiHelpers.register();
 	}
@@ -58,7 +70,7 @@ public class WynnMobile implements ClientModInitializer {
 			runtimeOverride = !isActive();
 			if (!runtimeOverride) {
 				TouchHud.clear();
-				if (mc.screen == null) mc.mouseHandler.grabMouse();
+				if (dev.wynnmobile.MC.screen() == null) mc.mouseHandler.grabMouse();
 			}
 		}
 

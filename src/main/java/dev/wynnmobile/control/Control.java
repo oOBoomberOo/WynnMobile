@@ -55,7 +55,7 @@ public class Control {
 		return dx * dx + dy * dy <= rr * rr;
 	}
 
-	public void render(GuiGraphics g, float opacity) {
+	public void draw(GuiGraphics g, float opacity) {
 		boolean pressed = heldBy != null || highlighted.getAsBoolean();
 		float a = pressed ? Math.min(1f, opacity + 0.25f) : opacity;
 		Draw.shape(g, square ? Draw.ROUNDED : Draw.DISC, cx, cy, r, Draw.alpha(pressed ? 0x4A5570 : color, a * 0.85f));

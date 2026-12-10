@@ -7,7 +7,9 @@ import dev.wynnmobile.gui.GuiHelpers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+//? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonInfo;
+//?}
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -30,26 +32,43 @@ public abstract class MouseHandlerMixin {
 	private boolean wynnmobile$mouseDown;
 
 	private boolean wynnmobile$inGame() {
-		return WynnMobile.isActive() && minecraft.screen == null && minecraft.getOverlay() == null && minecraft.player != null;
+		return WynnMobile.isActive() && dev.wynnmobile.MC.screen() == null && !dev.wynnmobile.MC.overlayOpen() && minecraft.player != null;
 	}
 
+	private boolean wynnmobile$shiftLocked() {
+		return WynnMobile.isActive() && GuiHelpers.shiftLock && dev.wynnmobile.MC.screen() instanceof AbstractContainerScreen<?>;
+	}
+
+	//? if >=1.21.9 {
 	@ModifyVariable(method = "onButton", at = @At("HEAD"), argsOnly = true)
 	private MouseButtonInfo wynnmobile$stickyShift(MouseButtonInfo info) {
-		if (WynnMobile.isActive() && GuiHelpers.shiftLock && minecraft.screen instanceof AbstractContainerScreen<?>) {
-			return new MouseButtonInfo(info.button(), info.modifiers() | 1);
-		}
-		return info;
+		return wynnmobile$shiftLocked() ? new MouseButtonInfo(info.button(), info.modifiers() | 1) : info;
 	}
 
 	@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
 	private void wynnmobile$onButton(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
+		wynnmobile$button(window, info.button(), action, ci);
+	}
+	//?} else {
+	/*@ModifyVariable(method = "onPress", at = @At("HEAD"), argsOnly = true, ordinal = 2)
+	private int wynnmobile$stickyShift(int mods) {
+		return wynnmobile$shiftLocked() ? mods | 1 : mods;
+	}
+
+	@Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
+	private void wynnmobile$onButton(long window, int button, int action, int mods, CallbackInfo ci) {
+		wynnmobile$button(window, button, action, ci);
+	}
+	*///?}
+
+	private void wynnmobile$button(long window, int button, int action, CallbackInfo ci) {
 		if (window != minecraft.getWindow().handle() || !wynnmobile$inGame()) {
 			wynnmobile$mouseDown = false;
 			// Swallow the launcher's copy of the touch that just opened a menu from a HUD button.
-			if (minecraft.screen != null && WynnMobile.isActive() && System.currentTimeMillis() - TouchHud.screenOpenedAt < 400) ci.cancel();
+			if (dev.wynnmobile.MC.screen() != null && WynnMobile.isActive() && System.currentTimeMillis() - TouchHud.screenOpenedAt < 400) ci.cancel();
 			return;
 		}
-		if (TouchHud.usesMouseFallback() && info.button() == 0) {
+		if (TouchHud.usesMouseFallback() && button == 0) {
 			Window w = minecraft.getWindow();
 			float x = (float) (xpos * w.getGuiScaledWidth() / w.getScreenWidth());
 			float y = (float) (ypos * w.getGuiScaledHeight() / w.getScreenHeight());
@@ -65,7 +84,11 @@ public abstract class MouseHandlerMixin {
 	}
 
 	@Inject(method = "onMove", at = @At("TAIL"))
+	//? if >=26.3 {
+	/*private void wynnmobile$onMove(long window, double x, double y, double dx, double dy, CallbackInfo ci) {
+	*///?} else {
 	private void wynnmobile$onMove(long window, double x, double y, CallbackInfo ci) {
+	//?}
 		if (wynnmobile$mouseDown && wynnmobile$inGame() && TouchHud.usesMouseFallback()) {
 			Window w = minecraft.getWindow();
 			TouchHud.pointer(TouchHud.MOUSE_ID, (float) (xpos * w.getGuiScaledWidth() / w.getScreenWidth()),
