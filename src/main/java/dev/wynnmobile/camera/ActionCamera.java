@@ -166,6 +166,28 @@ public final class ActionCamera {
 		faceUntil = System.currentTimeMillis() + FACE_HOLD_MS + 400;
 	}
 
+	/**
+	 * Gyro in Action camera: turning the phone turns the character (left/right and up/down) while the
+	 * camera keeps its fixed angle. It cancels a tap turn in progress (you are aiming by hand now) and,
+	 * like a tap, the character keeps that facing for a moment while you run.
+	 */
+	public static void gyroTurn(float yawDeg, float pitchDeg) {
+		LocalPlayer p = Minecraft.getInstance().player;
+		if (p == null || !isActive()) return;
+		turning = false;
+		if (aiming) aimYaw += yawDeg; // dragging the attack pad: gyro fine-tunes that direction
+		// Entity.turn scales by 0.15 and keeps the previous-frame rotation in step (smooth rendering).
+		p.turn(yawDeg / 0.15, pitchDeg / 0.15);
+		p.setYHeadRot(p.getYRot());
+		facePitch = p.getXRot();
+		// Only a deliberate turn holds the facing while running; hand tremor would otherwise keep the
+		// character from ever facing where it runs.
+		if (Math.abs(yawDeg) + Math.abs(pitchDeg) > GYRO_HOLD_DEG) faceUntil = System.currentTimeMillis() + FACE_HOLD_MS;
+	}
+
+	/** Per-frame gyro turn (degrees) that counts as aiming on purpose, about 30 degrees per second. */
+	private static final float GYRO_HOLD_DEG = 0.5f;
+
 	private static boolean turning;
 	private static float turnYaw, turnPitch;
 	private static long lastFrameNs;
@@ -218,7 +240,7 @@ public final class ActionCamera {
 		boolean recentlyFaced = now < faceUntil;
 		float pitch = recentlyFaced ? facePitch : WMConfig.get().actionAimPitch;
 		if (aiming) {
-			setFacing(p, aimYaw, WMConfig.get().actionAimPitch);
+			setFacing(p, aimYaw, recentlyFaced ? facePitch : WMConfig.get().actionAimPitch);
 		} else if (mag > 0 && !turning) {
 			float moveYaw = camYaw + (float) Math.toDegrees(Math.atan2(jx, jy));
 			if (!recentlyFaced) setFacing(p, moveYaw, pitch);

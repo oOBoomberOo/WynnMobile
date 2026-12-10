@@ -92,7 +92,7 @@ public class SettingsScreen extends Screen {
 			}, v -> Math.round(v) + " ms"));
 
 		Tab aim = tab("Aim & Gyro", Theme.ICON_AIM);
-		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone for fine aim, like a controller. Off in Action camera." + gyroStatus(),
+		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone to aim, like a controller. In Action camera it turns your character (left/right and up/down) while the camera stays put." + gyroStatus(),
 			new String[] {"Off", "When aiming", "Always"}, () -> !c.gyroEnabled ? 0 : c.gyroOnlyWhileAiming ? 1 : 2, i -> {
 				c.gyroEnabled = i > 0;
 				c.gyroOnlyWhileAiming = i == 1;

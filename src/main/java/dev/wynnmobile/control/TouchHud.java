@@ -404,13 +404,14 @@ public final class TouchHud {
 		Minecraft mc = Minecraft.getInstance();
 		WMConfig cfg = WMConfig.get();
 		boolean calibrating = dev.wynnmobile.gyro.GyroAim.isCalibrating();
-		boolean wanted = inGame && (calibrating || cfg.gyroEnabled && !ActionCamera.isActive());
+		boolean wanted = inGame && (calibrating || cfg.gyroEnabled);
 		dev.wynnmobile.gyro.GyroAim.setWanted(wanted);
 		if (!wanted) return;
 		float[] d = dev.wynnmobile.gyro.GyroAim.poll();
-		if (d == null || (d[0] == 0 && d[1] == 0) || calibrating || !cfg.gyroEnabled || ActionCamera.isActive()) return;
+		if (d == null || (d[0] == 0 && d[1] == 0) || calibrating || !cfg.gyroEnabled) return;
 		if (cfg.gyroOnlyWhileAiming && !isAiming()) return;
-		if (mc.player != null) mc.player.turn(d[0] / 0.15, d[1] / 0.15);
+		if (ActionCamera.isActive()) ActionCamera.gyroTurn(d[0], d[1]); // turns the character; the camera stays put
+		else if (mc.player != null) mc.player.turn(d[0] / 0.15, d[1] / 0.15);
 	}
 
 	/** A finger is on Attack, a spell button or the look area. */
