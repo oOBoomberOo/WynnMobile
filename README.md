@@ -62,18 +62,18 @@ You can move, resize, fade or hide any button. The settings show a preview of ea
 ## Install
 
 You need:
-- **Amethyst Launcher** on Android
+- **Amethyst Launcher** or **Zalith Launcher 2** on Android
 - **Fabric Loader** for any Minecraft version from 1.21.4 to 26.4 (Wynncraft recommends 1.21.11)
 - **[Fabric API](https://modrinth.com/mod/fabric-api)** for the same Minecraft version
 
-1. In Amethyst, create a profile with Fabric Loader for your Minecraft version.
-2. Put Fabric API and the WynnMobile jar into that profile's `mods` folder. `wynnmobile-touchcontroller-<version>.jar` works on every supported Minecraft version. If you want a smaller file, use the jar for your version instead, such as `wynnmobile-touchcontroller-<version>+mc1.21.11.jar`. Keep "touchcontroller" in the jar's file name, because Amethyst only turns on multi-touch for mods with that in the name.
+1. In your launcher, create a profile with Fabric Loader for your Minecraft version.
+2. Put Fabric API and the WynnMobile jar into that profile's `mods` folder. `wynnmobile-touchcontroller-<version>.jar` works on every supported Minecraft version. If you want a smaller file, use the jar for your version instead, such as `wynnmobile-touchcontroller-<version>+mc1.21.11.jar`. Keep "touchcontroller" in the jar's file name, because Amethyst only turns on multi-touch for mods with that in the name. On **Zalith Launcher**, use the all-versions jar: Zalith only turns on multi-touch for a mod whose ID is `touchcontroller`, and only that jar has it.
 3. Optional: hide Amethyst's own buttons. In Amethyst's control editor, delete every button, save the layout and pick it for this profile.
 4. Start the game and join `play.wynncraft.com`.
 
-Don't install the TouchController mod together with WynnMobile. Amethyst accepts only one of them.
+Don't install the TouchController mod together with WynnMobile. The launcher accepts only one of them.
 
-A red **single-touch mode** banner means multi-touch is off. In Amethyst, open **Settings > Controls > TouchController Settings** and turn on **Force enable TouchController**.
+A red **single-touch mode** banner means multi-touch is off. In Amethyst, open **Settings > Controls > TouchController Settings** and turn on **Force enable TouchController**. In Zalith Launcher, swap the per-version jar for the all-versions jar and check that it is enabled in the version's mod list. Restart the game after either change.
 
 ## Controls
 

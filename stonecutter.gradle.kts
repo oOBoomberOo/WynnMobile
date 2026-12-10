@@ -32,6 +32,12 @@ val releaseJars = tasks.register<Copy>("releaseJars") {
 // that only loads on those versions (Fabric skips nested jars whose requirements don't match).
 // Files every version shares sit in the outer jar. The game's class loader sees all loaded jars
 // together, so each version still gets every file it needs.
+//
+// The outer jar's mod ID is "touchcontroller": Zalith Launcher only starts its multi-touch channel
+// (TOUCH_CONTROLLER_PROXY_SOCKET) when an enabled mod has that ID, and it reads only the outer
+// fabric.mod.json. The real mod inside keeps the ID "wynnmobile". Amethyst checks the file name
+// instead, which also contains "touchcontroller". The real TouchController mod can't be installed
+// alongside, but the two can't share the launcher's channel anyway.
 val universalJar = tasks.register("universalJar") {
 	group = "project"
 	description = "Builds the all-versions jar that bundles every version group's jar."
@@ -100,7 +106,7 @@ val universalJar = tasks.register("universalJar") {
 		outer["fabric.mod.json"] = """
 			|{
 			|  "schemaVersion": 1,
-			|  "id": "wynnmobile_universal",
+			|  "id": "touchcontroller",
 			|  "version": "$modVersion",
 			|  "name": "WynnMobile (all versions)",
 			|  "description": "Contains WynnMobile for every supported Minecraft version and loads the right one.",

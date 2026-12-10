@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * Client for the TouchController launcher proxy protocol that Amethyst Launcher speaks.
+ * Client for the TouchController launcher proxy protocol that Amethyst and Zalith Launcher speak.
  * Frames are a 1-byte length followed by a payload: a big-endian int32 type, then fields.
  */
 public final class ProxyClient {
@@ -19,7 +19,7 @@ public final class ProxyClient {
 		CAPABILITY = 5, LARGE_MESSAGE = 6, KEYBOARD_SHOW = 8, INITIALIZE = 10;
 
 	/** Why multi-touch is not available, for the on-screen warning; null when fine. */
-	public static volatile String lastProblem = "Connecting to Amethyst's multi-touch channel...";
+	public static volatile String lastProblem = "Connecting to " + Platform.launcherName() + "'s multi-touch channel...";
 
 	private final Queue<TouchEvent> events = new ConcurrentLinkedQueue<>();
 	private final Set<String> capabilities = Collections.synchronizedSet(new HashSet<>());
@@ -37,12 +37,11 @@ public final class ProxyClient {
 		this.transport = transport;
 	}
 
-	/** Connects to Amethyst's socket named by TOUCH_CONTROLLER_PROXY_SOCKET. Returns null if unavailable. */
+	/** Connects to the launcher's socket named by TOUCH_CONTROLLER_PROXY_SOCKET. Returns null if unavailable. */
 	public static ProxyClient connectFromEnvironment() {
 		String name = System.getenv("TOUCH_CONTROLLER_PROXY_SOCKET");
 		if (name == null || name.isEmpty()) {
-			lastProblem = "Amethyst's multi-touch channel is off. Rename the mod jar so its name contains "
-				+ "'touchcontroller', or turn on Settings > Controls > Force enable TouchController, then restart the game.";
+			lastProblem = channelOffMessage();
 			return null;
 		}
 		if (!NativeSocket.load()) {
@@ -51,7 +50,7 @@ public final class ProxyClient {
 		}
 		int fd = NativeSocket.connect0(name.getBytes(StandardCharsets.UTF_8));
 		if (fd < 0) {
-			lastProblem = "Could not connect to Amethyst's multi-touch channel (error " + (-fd) + "). Is the TouchController mod also installed? Remove it.";
+			lastProblem = "Could not connect to " + Platform.launcherName() + "'s multi-touch channel (error " + (-fd) + "). Is the TouchController mod also installed? Remove it.";
 			WynnMobile.LOGGER.warn("Could not connect to the launcher touch socket '{}' (errno {})", name, -fd);
 			return null;
 		}
@@ -63,6 +62,26 @@ public final class ProxyClient {
 		});
 		client.start();
 		return client;
+	}
+
+	/**
+	 * Each launcher decides differently whether to open the channel, and only at game start.
+	 * Amethyst: a mods/*.jar whose file name contains "touchcontroller", or its Force enable switch.
+	 * Zalith: an enabled mod whose Fabric mod ID is "touchcontroller" (it reads only the outer
+	 * fabric.mod.json), which the all-versions jar has and the per-version jars do not.
+	 */
+	static String channelOffMessage() {
+		if (Platform.isZalith()) {
+			return "Zalith Launcher's multi-touch channel is off. Zalith only opens it for the all-versions jar "
+				+ "(wynnmobile-touchcontroller-<version>.jar, without +mc in its name). Use that jar instead "
+				+ "of a per-version one, check it is enabled in Zalith's mod list, then restart the game.";
+		}
+		if (Platform.isAmethyst()) {
+			return "Amethyst's multi-touch channel is off. Rename the mod jar so its name contains "
+				+ "'touchcontroller', or turn on Settings > Controls > Force enable TouchController, then restart the game.";
+		}
+		return "The launcher's multi-touch channel is off. In Amethyst, turn on Settings > Controls > Force enable "
+			+ "TouchController. In Zalith Launcher, use the all-versions WynnMobile jar. Then restart the game.";
 	}
 
 	public void start() {
@@ -150,7 +169,7 @@ public final class ProxyClient {
 
 	public void disconnect() {
 		if (!connected) return;
-		lastProblem = "Lost the connection to Amethyst's multi-touch channel. Reconnecting...";
+		lastProblem = "Lost the connection to " + Platform.launcherName() + "'s multi-touch channel. Reconnecting...";
 		connected = false;
 		transport.close();
 		events.add(new TouchEvent(TouchEvent.Type.CLEAR, 0, 0, 0));
