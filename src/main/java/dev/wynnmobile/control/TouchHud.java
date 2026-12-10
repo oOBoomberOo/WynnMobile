@@ -41,6 +41,8 @@ public final class TouchHud {
 	private static int attackTicks;
 	/** When a button opened a menu; mouse clicks right after are the same touch and are dropped. */
 	public static long screenOpenedAt;
+	/** Fingers that went down while a menu was open and have not lifted yet. */
+	private static final java.util.Set<Integer> heldOverMenu = new java.util.HashSet<>();
 	private static boolean attackDragging, attackRepeating;
 	/** Holding Attack still this long starts repeated attacks. */
 	private static final long ATTACK_HOLD_MS = 250;
@@ -163,7 +165,8 @@ public final class TouchHud {
 		Control use = add(new Control("interact", 0.72f, "Use"));
 		use.color = 0x2C4A2C;
 		use.accent = 0x9CE29C;
-		use.visible = TouchHud::canInteract;
+		// Hidden while a dialogue is up: you answer by tapping the box, and Use would sit on top of it.
+		use.visible = () -> !dev.wynnmobile.wynn.DialogueTap.enabled() && canInteract();
 		use.onPress = Actions::useItem;
 
 		Control sneak = add(new Control("sneak", 0.6f, "Sneak"));
@@ -219,8 +222,10 @@ public final class TouchHud {
 	 * creation: previous/next class (one scroll notch each), Choose (left click), Back (right click).
 	 */
 	private static void buildCharacterScreen() {
+		Runnable escPress = null, settingsPress = null;
 		for (Control c : controls) {
-			if (c.id.equals("menu") || c.id.equals("settings")) continue;
+			if (c.id.equals("menu")) escPress = c.onPress;
+			if (c.id.equals("settings")) settingsPress = c.onPress;
 			java.util.function.BooleanSupplier normal = c.visible;
 			c.visible = () -> !CharacterScreen.active() && normal.getAsBoolean();
 		}
@@ -232,7 +237,12 @@ public final class TouchHud {
 		play.color = 0x1E3A24;
 		play.accent = 0x9CE29C;
 		play.visible = select;
-		play.onPress = Actions::leftClick;
+		play.onPress = () -> {
+			Actions.leftClick();
+			// Joining: the selection buttons go now, not when the action bar times out (they would
+			// stay on the black loading screen). If the scene stays, its action bar brings them back.
+			CharacterScreen.reset();
+		};
 
 		Control list = add(new Control("cs_list", 0.85f, "List"));
 		list.editable = false;
@@ -251,6 +261,18 @@ public final class TouchHud {
 		back.editable = false;
 		back.visible = () -> create.getAsBoolean() && CharacterScreen.canReturn();
 		back.onPress = Actions::useItem;
+
+		// Esc and settings: in the bottom-left corner here, clear of the Wynncraft logo.
+		Control csEsc = add(new Control("cs_menu", 0.45f, "Esc"));
+		csEsc.editable = false;
+		csEsc.square = true;
+		csEsc.visible = CharacterScreen::active;
+		csEsc.onPress = escPress;
+		Control csSettings = add(new Control("cs_settings", 0.45f, "\u2699"));
+		csSettings.editable = false;
+		csSettings.square = true;
+		csSettings.visible = CharacterScreen::active;
+		csSettings.onPress = settingsPress;
 
 		Control prev = add(new Control("cc_prev", 0.8f, "<"));
 		prev.editable = false;
@@ -290,6 +312,8 @@ public final class TouchHud {
 			case "cc_next" -> frac(w - 1.3f * u, h / 2f, w, h);
 			case "gyro" -> frac(7.35f * u, 0.75f * u, w, h);
 			case "settings" -> frac(6.25f * u, 0.75f * u, w, h);
+			case "cs_menu" -> frac(0.75f * u, h - 0.75f * u, w, h);
+			case "cs_settings" -> frac(1.85f * u, h - 0.75f * u, w, h);
 			case "joystick" -> frac(2.4f * u, h - 2.6f * u, w, h);
 			default -> new WMConfig.Placement(0.5f, 0.5f, 1f);
 		};
@@ -351,9 +375,20 @@ public final class TouchHud {
 			TouchEvent e;
 			while ((e = proxy.events().poll()) != null) {
 				if (!inGame) {
+					// A finger that went down on a menu: when the menu closes under it, the rest of that
+					// touch must not reach the game (no tap on what was behind the menu, no camera turn).
+					switch (e.type()) {
+						case DOWN_OR_MOVE -> heldOverMenu.add(e.id());
+						case UP -> heldOverMenu.remove(e.id());
+						case CLEAR -> heldOverMenu.clear();
+					}
 					if (inScreen) for (ScreenTouchListener l : screenTouchListeners) l.touch(e, e.x() * w, e.y() * h);
 					// Menus get their fingers too (Wynntils maps pinch to zoom).
 					dev.wynnmobile.gui.wynntils.WynntilsTouch.proxyEvent(e, w, h);
+					continue;
+				}
+				if (heldOverMenu.contains(e.id()) && e.type() != TouchEvent.Type.CLEAR) {
+					if (e.type() == TouchEvent.Type.UP) heldOverMenu.remove(e.id());
 					continue;
 				}
 				switch (e.type()) {
@@ -370,6 +405,7 @@ public final class TouchHud {
 					}
 					case CLEAR -> {
 						clear();
+						heldOverMenu.clear();
 						TwoFingerScroll.clear();
 					}
 				}
@@ -403,11 +439,22 @@ public final class TouchHud {
 
 	private static void down(Pointer p) {
 		Minecraft mc = Minecraft.getInstance();
+		// A hold menu (content tracker) is open: this touch picks from it or closes it.
+		if (dev.wynnmobile.gui.wynntils.WynntilsHud.sheetOpen()) {
+			p.owner = IGNORED;
+			dev.wynnmobile.gui.wynntils.WynntilsHud.sheetTouch(p.x, p.y);
+			return;
+		}
 		// Hotbar
 		float w = lastW, h = lastH;
 		if (p.y >= h - 23 && Math.abs(p.x - w / 2) <= 91) {
 			p.owner = HOTBAR;
 			Actions.selectHotbar((int) ((p.x - (w / 2 - 91)) / 20));
+			return;
+		}
+		// The dialogue box and its options take taps before any button drawn over them.
+		if (dev.wynnmobile.wynn.DialogueTap.covers(p.x, p.y)) {
+			p.owner = mc.player != null ? CAMERA : IGNORED;
 			return;
 		}
 		// Buttons (topmost = last drawn)
@@ -575,8 +622,10 @@ public final class TouchHud {
 		if (hit == null || mc.level == null) return false;
 		if (hit.getType() == HitResult.Type.ENTITY) return true;
 		if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) {
+			var state = mc.level.getBlockState(b.getBlockPos());
 			return mc.level.getBlockEntity(b.getBlockPos()) != null
-				|| mc.level.getBlockState(b.getBlockPos()).getMenuProvider(mc.level, b.getBlockPos()) != null;
+				|| state.getMenuProvider(mc.level, b.getBlockPos()) != null
+				|| Interactables.reactsToUse(state.getBlock()); // doors, fence gates, levers, buttons...
 		}
 		return false;
 	}
@@ -586,6 +635,15 @@ public final class TouchHud {
 		for (Control c : controls()) {
 			if (c.heldBy != null) c.whileHeld.run();
 		}
+		// A finger held still on the content tracker opens its menu (a tap there passes through).
+		long now = System.currentTimeMillis();
+		for (Pointer p : pointers.values()) {
+			if (p.owner == CAMERA && !p.moved && now - p.downAt >= WMConfig.get().inventoryHoldMs
+				&& dev.wynnmobile.gui.wynntils.WynntilsHud.hold(p.x, p.y)) {
+				p.owner = IGNORED;
+			}
+		}
+		if (dev.wynnmobile.MC.screen() != null) dev.wynnmobile.gui.wynntils.WynntilsHud.closeSheet();
 		if (sneakPulseTicks > 0) sneakPulseTicks--;
 		if (!WynnMobile.isActive()) {
 			sneakToggled = false;
@@ -616,6 +674,7 @@ public final class TouchHud {
 		*///?}
 		try {
 			renderLayer(g, w, h, op, joyOp);
+			dev.wynnmobile.gui.wynntils.WynntilsHud.render(g);
 		} finally {
 			//? if <1.21.6 {
 			/*Draw.pop(g);

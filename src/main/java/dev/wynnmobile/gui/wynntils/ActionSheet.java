@@ -10,24 +10,24 @@ import net.minecraft.client.gui.GuiGraphics;
  * The menu a hold opens: a small card beside the finger listing what else can be done with the
  * thing under it. Tap an entry to do it; tap anywhere else to close it.
  */
-final class ActionSheet {
-	record Item(String label, Runnable run) {}
+public final class ActionSheet {
+	public record Item(String label, Runnable run) {}
 
 	private static final int ROW = 20, PAD = 6;
 
-	final List<Item> items;
+	public final List<Item> items;
 	private final String title;
 	private final long openedAt = System.currentTimeMillis();
 	private int x, y, w, h, titleH;
 	private int pressed = -1;
 
-	ActionSheet(String title, List<Item> items) {
+	public ActionSheet(String title, List<Item> items) {
 		this.title = title;
 		this.items = items;
 	}
 
 	/** Places the card beside the anchor point, on whichever side has room. */
-	void place(double ax, double ay, int screenW, int screenH) {
+	public void place(double ax, double ay, int screenW, int screenH) {
 		Font font = Minecraft.getInstance().font;
 		int tw = title == null ? 0 : Math.min(160, font.width(title));
 		w = tw + PAD * 2;
@@ -41,21 +41,21 @@ final class ActionSheet {
 		y = (int) Math.max(4, Math.min(screenH - h - 4, ay - h / 2.0));
 	}
 
-	boolean contains(double px, double py) {
+	public boolean contains(double px, double py) {
 		return px >= x && px < x + w && py >= y && py < y + h;
 	}
 
-	int itemAt(double px, double py) {
+	public int itemAt(double px, double py) {
 		if (!contains(px, py)) return -1;
 		int i = (int) ((py - y - titleH - 1) / ROW);
 		return py < y + titleH + 1 || i < 0 || i >= items.size() ? -1 : i;
 	}
 
-	void setPressed(int i) {
+	public void setPressed(int i) {
 		pressed = i;
 	}
 
-	void render(GuiGraphics g) {
+	public void render(GuiGraphics g) {
 		Font font = Minecraft.getInstance().font;
 		float t = Math.min(1f, (System.currentTimeMillis() - openedAt) / 110f);
 		float ease = 1 - (1 - t) * (1 - t);

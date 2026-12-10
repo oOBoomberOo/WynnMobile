@@ -22,11 +22,11 @@ public final class DialogueLayout {
 			return x >= x0 && x < x1 && y >= y0 && y < y1;
 		}
 
-		Rect union(Rect o) {
+		public Rect union(Rect o) {
 			return new Rect(Math.min(x0, o.x0), Math.min(y0, o.y0), Math.max(x1, o.x1), Math.max(y1, o.y1));
 		}
 
-		Rect grow(float d) {
+		public Rect grow(float d) {
 			return new Rect(x0 - d, y0 - d, x1 + d, y1 + d);
 		}
 

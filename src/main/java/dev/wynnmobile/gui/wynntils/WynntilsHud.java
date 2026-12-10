@@ -6,12 +6,14 @@ import dev.wynnmobile.WynnMobile;
 import dev.wynnmobile.control.TouchHud;
 import java.lang.reflect.Method;
 import java.util.Collection;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
  * Tapping Wynntils' HUD overlays in game does what they show: the minimap opens the full map,
- * the territory overlays the guild map, the party list the party manager and the content tracker
- * the content book. One tap, one menu opened. The overlays are found through Wynntils' overlay
+ * the territory overlays the guild map and the party list the party manager. One tap, one menu
+ * opened. The content tracker covers a lot of the view, so a tap there passes through (aiming,
+ * facing); holding it opens a small menu (Open, Untrack). The overlays are found through Wynntils' overlay
  * manager by name, so nothing breaks if Wynntils is missing or changes.
  */
 public final class WynntilsHud {
@@ -48,20 +50,96 @@ public final class WynntilsHud {
 
 	/** A tap in game at (x, y) in GUI coordinates. True when it hit an overlay that acts. */
 	public static boolean tap(float x, float y) {
-		if (!lookup()) return false;
+		String action = actionAt(x, y);
+		if (action == null || action.equals("content")) return false; // the tracker only acts on hold
+		try {
+			return perform(action);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			WynnMobile.LOGGER.warn("Could not open the Wynntils menu ({})", e.toString());
+			return false;
+		}
+	}
+
+	/** A finger held still in game at (x, y). True when it opened a menu (on the content tracker). */
+	public static boolean hold(float x, float y) {
+		if (!"content".equals(actionAt(x, y))) return false;
+		java.util.List<ActionSheet.Item> items = new java.util.ArrayList<>();
+		items.add(new ActionSheet.Item("Open", () -> {
+			try {
+				perform("content");
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				WynnMobile.LOGGER.warn("Could not open the content book ({})", e.toString());
+			}
+		}));
+		items.add(new ActionSheet.Item("Untrack", WynntilsHud::untrack));
+		var win = net.minecraft.client.Minecraft.getInstance().getWindow();
+		sheet = new ActionSheet(null, items);
+		sheet.place(x, y, win.getGuiScaledWidth(), win.getGuiScaledHeight());
+		Actions.haptic();
+		return true;
+	}
+
+	/** The menu a hold opened, while it is open. */
+	private static ActionSheet sheet;
+
+	public static boolean sheetOpen() {
+		return sheet != null;
+	}
+
+	/**
+	 * A finger went down while the menu is open: an entry runs it, anywhere else just closes the
+	 * menu. Either way the touch is used up.
+	 */
+	public static void sheetTouch(float x, float y) {
+		ActionSheet s = sheet;
+		sheet = null;
+		if (s == null) return;
+		int i = s.itemAt(x, y);
+		if (i >= 0) {
+			s.items.get(i).run().run();
+			Actions.haptic();
+		}
+	}
+
+	public static void closeSheet() {
+		sheet = null;
+	}
+
+	public static void render(GuiGraphics g) {
+		if (sheet != null) sheet.render(g);
+	}
+
+	/** Stops tracking the content, as Wynntils' own "untrack"; opens the book if that is not there. */
+	private static void untrack() {
+		try {
+			Object activity = Class.forName("com.wynntils.core.components.Models").getField("Activity").get(null);
+			activity.getClass().getMethod("stopTracking").invoke(activity);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			WynnMobile.LOGGER.warn("Wynntils untrack not found, opening the content book ({})", e.toString());
+			try {
+				perform("content");
+			} catch (ReflectiveOperationException | RuntimeException e2) {
+				WynnMobile.LOGGER.warn("Could not open the content book ({})", e2.toString());
+			}
+		}
+	}
+
+	/** The action of the overlay under (x, y), or null. */
+	private static String actionAt(float x, float y) {
+		if (!lookup()) return null;
 		try {
 			for (Object o : (Collection<?>) getOverlays.invoke(overlayManager)) {
 				String action = actionFor(o.getClass().getSimpleName());
 				if (action == null || !(boolean) isEnabled.invoke(overlayManager, o) || !(boolean) isRendered.invoke(o)) continue;
 				float ox = (float) renderX.invoke(o), oy = (float) renderY.invoke(o), ow = (float) width.invoke(o), oh = (float) height.invoke(o);
 				if (x < ox || y < oy || x >= ox + ow || y >= oy + oh) continue;
-				return perform(action);
+				return action;
 			}
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			WynnMobile.LOGGER.warn("Could not check Wynntils overlays ({})", e.toString());
 			ok = false;
 		}
-		return false;
+		return null;
 	}
 
 	private static String actionFor(String overlay) {

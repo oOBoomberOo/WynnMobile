@@ -44,7 +44,7 @@ public final class WynntilsTouch {
 	private static final double STEP = 44;
 	private static int steps;
 
-	private enum State { IDLE, PENDING, NATIVE, SCROLL, STEP, SWIPE, PAN, HOLD_MENU, PINCH, SWALLOW }
+	private enum State { IDLE, PENDING, CLOSE, NATIVE, SCROLL, STEP, SWIPE, PAN, HOLD_MENU, PINCH, SWALLOW }
 
 	private static Screen screen;
 	private static Wynntils.Mode mode = Wynntils.Mode.SCROLL;
@@ -102,6 +102,7 @@ public final class WynntilsTouch {
 
 	private static void reset() {
 		state = State.IDLE;
+		pressPending = false;
 		sheet = null;
 		tapWaiting = false;
 		zoomAnim = null;
@@ -129,10 +130,38 @@ public final class WynntilsTouch {
 	public static boolean onButton(int action) {
 		Screen s = screen;
 		if (s == null) return false;
-		double x = ScreenInput.mouseX(), y = ScreenInput.mouseY();
-		if (action == 1) press(s, x, y);
-		else if (action == 0) release(s, x, y);
+		if (action == 1) {
+			// The launcher's press can arrive before its cursor move, with the cursor still where the
+			// last touch ended: the spot is read on the next frame, from the finger itself.
+			pressPending = true;
+		} else if (action == 0) {
+			resolvePress(s);
+			double[] p = fingerPos();
+			release(s, p[0], p[1]);
+		}
 		return true;
+	}
+
+	/** A press whose position is not known yet (see onButton). */
+	private static boolean pressPending;
+
+	private static void resolvePress(Screen s) {
+		if (!pressPending) return;
+		pressPending = false;
+		double[] p = fingerPos();
+		press(s, p[0], p[1]);
+	}
+
+	/**
+	 * Where the finger is, in GUI coordinates: the launcher's touch channel when one finger is down
+	 * (exact), else the cursor it moves.
+	 */
+	private static double[] fingerPos() {
+		if (fingers.size() == 1) {
+			double[] f = fingers.values().iterator().next();
+			return new double[] {f[0], f[1]};
+		}
+		return new double[] {ScreenInput.mouseX(), ScreenInput.mouseY()};
 	}
 
 	/** Drop the launcher's own scroll (made from two fingers) while fingers pinch. */
@@ -183,9 +212,9 @@ public final class WynntilsTouch {
 			return;
 		}
 		if (onClose(s, x, y)) {
-			state = State.SWALLOW;
-			Wynntils.keyboard(false);
-			s.onClose();
+			// Closes when the finger lifts on it (release), so nothing of this touch is left for the
+			// game behind the screen.
+			state = State.CLOSE;
 			return;
 		}
 		mode = Wynntils.mode(s);
@@ -208,6 +237,13 @@ public final class WynntilsTouch {
 
 	private static void release(Screen s, double x, double y) {
 		switch (state) {
+			case CLOSE -> {
+				state = State.IDLE;
+				if (onClose(s, x, y)) {
+					Wynntils.keyboard(false);
+					s.onClose();
+				}
+			}
 			case PENDING -> {
 				state = State.IDLE;
 				if (mode == Wynntils.Mode.MAP && !overWidget(s, downX, downY)) {
@@ -294,6 +330,7 @@ public final class WynntilsTouch {
 		double dt = lastFrame == 0 ? 0 : Math.min(0.1, (now - lastFrame) / 1000.0);
 		lastFrame = now;
 
+		resolvePress(s);
 		if (tapWaiting && now - waitAt >= DOUBLE_MS) {
 			tapWaiting = false;
 			tap(s, waitX, waitY);
@@ -309,7 +346,8 @@ public final class WynntilsTouch {
 		}
 		if (state == State.SWALLOW || state == State.HOLD_MENU) return;
 
-		double x = ScreenInput.mouseX(), y = ScreenInput.mouseY();
+		double[] p = fingerPos();
+		double x = p[0], y = p[1];
 		double dx = x - lastX, dy = y - lastY;
 		sample(x, y);
 		switch (state) {

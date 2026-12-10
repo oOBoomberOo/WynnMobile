@@ -92,7 +92,9 @@ public final class InventoryTouch {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> acs) || !WynnMobile.isActive()) return;
 			reset();
-			Screens.getButtons(screen).add(Button.builder(Component.literal("\u2715"), b -> screen.onClose()).bounds(width - 22, 4, 18, 18).build());
+			// The ✕ closes on the finger's lift (onRelease), not on the press: a menu that closed on the
+			// press would leave the rest of the touch to land on the game behind it.
+			Screens.getButtons(screen).add(Button.builder(Component.literal("\u2715"), b -> {}).bounds(width - 22, 4, 18, 18).build());
 			//? if >=1.21.9 {
 			ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> e.button() != 0 || onPress(acs, e.x(), e.y()));
 			ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> e.button() != 0 || onRelease(acs));
@@ -271,10 +273,48 @@ public final class InventoryTouch {
 
 	// ---- Input ---------------------------------------------------------------------------
 
+	/** The finger went down on the ✕: it closes the screen if it lifts there too. */
+	private static boolean closeHeld;
+
+	/** When the tooltip was last tapped (F sent), and how long its item may be away from its slot. */
+	private static long pageFlipAt;
+	/** The tooltip shown has pages (F flips them). */
+	private static boolean panelPaged;
+
+	/**
+	 * Items with tooltip pages end their lore with Wynncraft's page dots, drawn in its tooltip/page
+	 * font (the line Wynntils' WynnItemParser.parseTooltipPage reads).
+	 */
+	static boolean hasPages(ItemStack stack) {
+		net.minecraft.world.item.component.ItemLore lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+		if (lore == null) return false;
+		for (Component line : lore.lines()) {
+			boolean[] found = {false};
+			line.visit((style, text) -> {
+				if ("tooltip/page".equals(dev.wynnmobile.wynn.Dialogue.fontPath(style))) found[0] = true;
+				return found[0] ? java.util.Optional.of(Boolean.TRUE) : java.util.Optional.empty();
+			}/*? if >=26.4 {*//*, Boolean.FALSE*//*?}*/, net.minecraft.network.chat.Style.EMPTY);
+			if (found[0]) return true;
+		}
+		return false;
+	}
+	private static final long PAGE_FLIP_MS = 1500;
+
+	private static boolean overClose(Screen s, double x, double y) {
+		return x >= s.width - 25 && x <= s.width - 1 && y >= 1 && y <= 25;
+	}
+
 	private static boolean onPress(AbstractContainerScreen<?> s, double x, double y) {
 		fingerX = x;
 		fingerY = y;
 		passThrough = false;
+		closeHeld = false;
+		if (overClose(s, x, y)) {
+			closeHeld = true;
+			tapWaiting = false;
+			state = State.SWALLOW;
+			return false;
+		}
 		if (bubbles != null && bubbles.hit(x, y) >= 0) {
 			tapWaiting = false;
 			bubbles.tap(x, y);
@@ -294,8 +334,11 @@ public final class InventoryTouch {
 		if (widgetAt(s, x, y)) return true;
 		if (selected != null && selected.hasItem() && onPanel(x, y)) {
 			// Tapping the tooltip presses F (swap-hand key) on the item, which Wynncraft uses to
-			// flip the tooltip between stats, lore and powders.
-			click(s, selected, 40, SWAP);
+			// flip the tooltip between stats, lore and powders. Items without pages: nothing.
+			if (panelPaged) {
+				click(s, selected, 40, SWAP);
+				pageFlipAt = System.currentTimeMillis();
+			}
 			state = State.SWALLOW;
 			return false;
 		}
@@ -350,6 +393,15 @@ public final class InventoryTouch {
 	}
 
 	private static boolean onRelease(AbstractContainerScreen<?> s) {
+		boolean held = closeHeld;
+		closeHeld = false;
+		// A still tap that lifts on the ✕ closes, also when the press was read a frame late.
+		if ((held || state == State.PENDING) && overClose(s, mouseX(), mouseY())) {
+			passThrough = false;
+			state = State.IDLE;
+			s.onClose();
+			return false;
+		}
 		boolean pass = passThrough;
 		passThrough = false;
 		boolean result = release(s);
@@ -490,7 +542,9 @@ public final class InventoryTouch {
 			r.run();
 		}
 		track(s);
-		if (selected != null && !selected.hasItem()) deselect();
+		// The F swap empties the slot for a moment until Wynncraft puts the item back with its next
+		// page: keep the selection while it is away (briefly), so the new page shows by itself.
+		if (selected != null && !selected.hasItem() && System.currentTimeMillis() - pageFlipAt > PAGE_FLIP_MS) deselect();
 		long now = System.currentTimeMillis();
 		ContainerScreenInvoker inv = inv(s);
 		int lx = inv.wynnmobile$leftPos(), ty = inv.wynnmobile$topPos();
@@ -535,7 +589,7 @@ public final class InventoryTouch {
 	/** One faint line in the bottom-left corner naming what the next gestures do. */
 	private static void drawHint(GuiGraphics g, AbstractContainerScreen<?> s, Font font) {
 		String hint = carrying(s) ? "Tap item: right-click onto it   Tap empty: place   Hold empty: place 1   Tap outside: drop"
-			: selected != null ? "Tap empty slot: move here   Tap tooltip: F   Tap item again: close   Double tap anywhere: Shift right-click"
+			: selected != null ? (panelPaged ? "Tap empty slot: move here   Tap tooltip: F   Tap item again: close   Double tap anywhere: Shift right-click" : "Tap empty slot: move here   Tap item again: close   Double tap anywhere: Shift right-click")
 			: "Tap: select   Double tap: Shift-click   Hold: pick up   Drag: move";
 		float sc = 0.6f;
 		int max = Math.round((s.width - 8) / sc);
@@ -602,9 +656,13 @@ public final class InventoryTouch {
 		float itemY = inv.wynnmobile$topPos() + slot.y + 8;
 		int py = Math.round(Math.max(6, Math.min(vh - bestH - 20, itemY / scale - bestH / 2f)));
 		String fLabel = "Tap: next page (F)";
+		boolean paged = hasPages(slot.getItem());
 		int fw = font.width(fLabel) + 8;
 		int chipX = px + Math.max(0, total - fw + 4), chipY = py + bestH + 6;
-		panel = new float[] {(px - 5) * scale, (py - 5) * scale, Math.max(px + total + 5, chipX + fw) * scale, (chipY + 12) * scale};
+		panel = paged
+			? new float[] {(px - 5) * scale, (py - 5) * scale, Math.max(px + total + 5, chipX + fw) * scale, (chipY + 12) * scale}
+			: new float[] {(px - 5) * scale, (py - 5) * scale, (px + total + 5) * scale, (py + bestH + 5) * scale};
+		panelPaged = paged;
 
 		//? if >=1.21.6 {
 		g.nextStratum();
@@ -618,9 +676,11 @@ public final class InventoryTouch {
 		//? if <1.21.6 {
 		/*Draw.translate3(g, 400);
 		*///?}
-		g.fill(chipX, chipY, chipX + fw, chipY + 12, 0xE0181C24);
-		g.fill(chipX, chipY + 11, chipX + fw, chipY + 12, 0xFF6FA8FF);
-		g.drawString(font, fLabel, chipX + 4, chipY + 2, 0xFFD8DEE8, true);
+		if (paged) {
+			g.fill(chipX, chipY, chipX + fw, chipY + 12, 0xE0181C24);
+			g.fill(chipX, chipY + 11, chipX + fw, chipY + 12, 0xFF6FA8FF);
+			g.drawString(font, fLabel, chipX + 4, chipY + 2, 0xFFD8DEE8, true);
+		}
 		Draw.pop(g);
 	}
 
