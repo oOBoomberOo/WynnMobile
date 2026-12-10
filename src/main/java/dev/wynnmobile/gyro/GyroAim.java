@@ -41,7 +41,7 @@ public final class GyroAim {
 			}
 			int r;
 			try {
-				r = NativeGyro.start0(5000);
+				r = NativeGyro.start0(16000); // Amethyst's default: one update per 16 ms
 			} catch (Throwable t) {
 				r = -100;
 			}
@@ -61,6 +61,17 @@ public final class GyroAim {
 		}
 	}
 
+	/** Vanilla mouse turn per pixel relative to its default (0.15 degrees at 100% sensitivity). */
+	private static float mouseScale() {
+		try {
+			double sens = net.minecraft.client.Minecraft.getInstance().options.sensitivity().get();
+			double f = sens * 0.6 + 0.2;
+			return (float) (f * f * f * 8.0);
+		} catch (Throwable t) {
+			return 1f;
+		}
+	}
+
 	/** Drains sensor events and returns {yawDegrees, pitchDegrees} to add to the camera. */
 	public static float[] poll() {
 		if (state != State.RUNNING) return null;
@@ -68,7 +79,9 @@ public final class GyroAim {
 		countRate(n);
 		for (int i = 0; i < n; i++) feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
 		WMConfig cfg = WMConfig.get();
-		float s = useRotation ? cfg.gyroSpeed / AMETHYST_SPEED : cfg.gyroSpeed;
+		// Rotation path: pending is in Amethyst's units at vanilla's default mouse sensitivity. Amethyst's
+		// gyro moves the mouse, so it also scales with the game's Mouse Sensitivity; do the same.
+		float s = useRotation ? cfg.gyroScale * mouseScale() : cfg.gyroScale * AMETHYST_SPEED;
 		float lim = useRotation ? 180 : 30;
 		float yaw = Math.max(-lim, Math.min(lim, pendingYaw)), pitch = Math.max(-lim, Math.min(lim, pendingPitch));
 		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};

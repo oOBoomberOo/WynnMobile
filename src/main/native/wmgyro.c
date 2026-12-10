@@ -32,6 +32,8 @@ int ASensorEventQueue_enableSensor(ASensorEventQueue *q, const ASensor *s);
 int ASensorEventQueue_disableSensor(ASensorEventQueue *q, const ASensor *s);
 int ASensorEventQueue_setEventRate(ASensorEventQueue *q, const ASensor *s, int usec);
 int ASensor_getMinDelay(const ASensor *s);
+/* API 26+: enable with a rate and no batching in one call (what Java's registerListener does). Weak: may be missing. */
+__attribute__((weak)) int ASensorEventQueue_registerSensor(ASensorEventQueue *q, const ASensor *s, int samplingPeriodUs, long long maxBatchReportLatencyUs);
 long ASensorEventQueue_getEvents(ASensorEventQueue *q, ASensorEvent *events, unsigned long count);
 ALooper *ALooper_prepare(int opts);
 
@@ -70,6 +72,10 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 		ALooper *looper = ALooper_prepare(1 /* ALOOPER_PREPARE_ALLOW_NON_CALLBACKS */);
 		queue = ASensorManager_createEventQueue(m, looper, 1, 0, 0);
 		if (!queue) return -2;
+	}
+	if (!enabled && rotv && ASensorEventQueue_registerSensor) {
+		int min = ASensor_getMinDelay(rotv);
+		if (ASensorEventQueue_registerSensor(queue, rotv, periodUs > min ? periodUs : min, 0) >= 0) enabled = 2;
 	}
 	if (!enabled && rotv) {
 		ASensorEventQueue_enableSensor(queue, rotv);

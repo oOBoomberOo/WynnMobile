@@ -150,3 +150,8 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 - **Gyro is a line-by-line port of Amethyst's GyroControl**: game rotation vector -> `getRotationMatrixFromVector` -> `getAngleChange` against the previous matrix -> 2-sample average -> collected until 1.13 px on one axis (1.3 px on both) at 1000 px per radian -> Amethyst's landscape factors -> 0.15 degrees per pixel. `gyroSpeed` 2.6 equals Amethyst's default. No dead zone, no step dropping, no per-frame cap.
 - **Sensor rate is set within the sensor's limits** (`ASensor_getMinDelay`, with slower fallbacks). An invalid request left the queue at Android's slow default, which made the gyro laggy and narrow and big steps ambiguous. The measured rate is logged and shown under Aim & Gyro.
+
+## Changed in 0.3.7
+
+- Gyro speed is now `gyroScale`, relative to Amethyst (1.0 = identical) and multiplied by vanilla's mouse factor ((0.6 s + 0.2)^3 x 8) for the player's Mouse Sensitivity, because Amethyst's gyro moves the mouse. The old `gyroSpeed` key is ignored, so everyone starts at 100%.
+- Sensor registered like Java's `registerListener`: `ASensorEventQueue_registerSensor` (weak symbol, API 26+) at 16 ms with no batching, falling back to enable + setEventRate.

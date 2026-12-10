@@ -97,8 +97,8 @@ public class SettingsScreen extends Screen {
 				c.gyroEnabled = i > 0;
 				c.gyroOnlyWhileAiming = i == 1;
 			}));
-		aim.rows.add(new Rows.Slider("Gyro speed", "Camera degrees per degree the phone turns. 2.6x is the same as Amethyst's own gyro at its default settings.",
-			0.5f, 8f, 0.1f, () -> c.gyroSpeed, v -> c.gyroSpeed = v, v -> String.format("%.1fx", v)).enabledWhen(() -> c.gyroEnabled));
+		aim.rows.add(new Rows.Slider("Gyro speed", "100% feels exactly like Amethyst's own gyro. Like Amethyst's, it also follows the game's Mouse Sensitivity.",
+			0.2f, 3f, 0.05f, () -> c.gyroScale, v -> c.gyroScale = v, v -> Math.round(v * 100) + "%").enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro left/right", null, () -> c.gyroInvertX, v -> c.gyroInvertX = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro up/down", null, () -> c.gyroInvertY, v -> c.gyroInvertY = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Action("Calibrate gyro", "Only needed on phones without Android's fused orientation sensor. If the view creeps while the phone is still: tap, then hold it still for 2 seconds.",
