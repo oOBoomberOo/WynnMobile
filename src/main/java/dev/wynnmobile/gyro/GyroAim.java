@@ -68,7 +68,7 @@ public final class GyroAim {
 		int n = NativeGyro.read0(values, times, MAX);
 		for (int i = 0; i < n; i++) feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
 		WMConfig cfg = WMConfig.get();
-		float s = cfg.gyroSensitivity;
+		float s = cfg.gyroSpeed;
 		float yaw = Math.max(-30, Math.min(30, pendingYaw)), pitch = Math.max(-30, Math.min(30, pendingPitch));
 		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};
 		pendingYaw = pendingPitch = 0;
@@ -157,12 +157,18 @@ public final class GyroAim {
 
 		float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
 		float nx = ux / ul, ny = uy / ul, nz = uz / ul;
-		// Yaw: rotation about world up. Counter-clockwise from above (positive) = turning left.
-		float yawRate = x * nx + y * ny + z * nz;
-		// Pitch: rotation about the screen's right axis = up x screenNormal = (uy, -ux, 0).
-		float rl = (float) Math.sqrt(nx * nx + ny * ny);
-		float pitchRate = 0;
-		if (rl > 0.25f) pitchRate = (x * ny - y * nx) / rl; // positive tips the view upward
+		// Phone axes (same mapping as the rotation-vector path): positive yaw = turning left,
+		// positive pitch tips the view upward. "Up" only tells which way the phone is held.
+		float yawRate, pitchRate;
+		if (Math.abs(nx) >= Math.abs(ny)) {
+			float sgn = nx < 0 ? -1 : 1;
+			yawRate = sgn * x;
+			pitchRate = -sgn * y;
+		} else {
+			float sgn = ny < 0 ? -1 : 1;
+			yawRate = sgn * y;
+			pitchRate = sgn * x;
+		}
 
 		float m = (float) Math.sqrt(yawRate * yawRate + pitchRate * pitchRate);
 		if (m > MAX_RATE) {
@@ -231,9 +237,19 @@ public final class GyroAim {
 		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
 		ux = (float) ux0; uy = (float) uy0; uz = (float) uz0;
 		haveUp = true;
-		double yaw = rx * ux0 + ry * uy0 + rz * uz0;
-		double rl = Math.sqrt(ux0 * ux0 + uy0 * uy0);
-		double pitch = rl > 0.25 ? (rx * uy0 - ry * ux0) / rl : 0;
+		// Phone-axis mapping, like Amethyst and console gyro aiming: turning the phone about its own
+		// up/down axis turns the view, tilting it about its own left/right axis looks up or down,
+		// however far back the phone is tilted. "Up" only decides which way the phone is held.
+		double yaw, pitch;
+		if (Math.abs(ux0) >= Math.abs(uy0)) { // landscape
+			double s = Math.signum(ux0) == 0 ? 1 : Math.signum(ux0);
+			yaw = s * rx;
+			pitch = -s * ry;
+		} else { // portrait
+			double s = Math.signum(uy0);
+			yaw = s * ry;
+			pitch = s * rx;
+		}
 		float yd = (float) Math.toDegrees(-yaw), pd = (float) Math.toDegrees(-pitch);
 		// light smoothing: average with the previous step (Amethyst's "gyro smoothing")
 		float sy = (yd + prevYaw) * 0.5f, sp = (pd + prevPitch) * 0.5f;

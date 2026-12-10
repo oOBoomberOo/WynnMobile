@@ -43,8 +43,8 @@ public final class WMConfig {
 	public boolean gyroEnabled = true;
 	/** Only use the gyro while a finger is on Attack, a spell or the look area. */
 	public boolean gyroOnlyWhileAiming = false;
-	/** Camera degrees per degree the phone turns. */
-	public float gyroSensitivity = 1.0f;
+	/** Camera degrees per degree the phone turns. 2.5 matches Amethyst's own gyro at default settings. */
+	public float gyroSpeed = 2.5f;
 	public boolean gyroInvertX = false;
 	public boolean gyroInvertY = false;
 	/** Outline the mob that is directly in your aim (blocked by walls, like the crosshair). */

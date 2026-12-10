@@ -140,3 +140,8 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 - **Gyro fix.** The rotation vector's w is sent as its sign (event kind 4 for w >= 0, 5 for w < 0). 0.3.2 rebuilt w as always positive, which is a different orientation whenever the real w is negative (that depends on the compass heading), so turns were mirrored, crawled, then jumped. `GyroAimTest` now checks a full turn at eight headings; the 0.3.2 behaviour fails it.
 - **Tap turn eases in.** A tap in Action camera sets a target; `ActionCamera.frame()` closes 1 - e^(-14 dt) of the remaining angle each frame (minimum 120 degrees per second), so a turn takes about 0.2 s. Aiming with Attack cancels it. Since 0.3.4 (user's choice) each tap picks a random speed factor 0.8 to 1.25 and each frame varies it by up to 10%; the end point is always exactly the tapped spot.
+
+## Changed in 0.3.5
+
+- **Gyro uses phone axes, like Amethyst.** Yaw is the turn about the phone's own up/down axis and pitch the tilt about its own left/right axis, however far back the phone is tilted (world "up" only decides which landscape side is up). The world-up projection used before made tilts feel like they went the wrong way when the phone was held tilted back.
+- **Default speed 2.5x** (new config key `gyroSpeed`). Amethyst feeds the gyro into the mouse at 1000 px per radian, and vanilla's default mouse sensitivity turns 0.15 degrees per pixel, so its gyro turns the camera about 2.6 degrees per degree. 1.0x felt dead in comparison.
