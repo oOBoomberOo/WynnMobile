@@ -77,8 +77,6 @@ public final class GyroAim {
 	public static float[] poll() {
 		if (state != State.RUNNING) return null;
 		int n = NativeGyro.read0(values, times, MAX);
-		countRate(n);
-		int stale = 0;
 		long nowNs = System.nanoTime();
 		for (int i = 0; i < n; i++) {
 			int o = i * 5;
@@ -87,9 +85,7 @@ public final class GyroAim {
 			// fixed offset (Android stamps sensors with boot time), so age = offset - smallest offset seen.
 			long off = nowNs - times[i];
 			if (off < minClockOffset) minClockOffset = off;
-			if (off - minClockOffset > STALE_NS) { stale++; continue; }
-			if (recording) rec.append("e,").append(times[i]).append(',').append((int) values[o]).append(',')
-				.append(values[o + 1]).append(',').append(values[o + 2]).append(',').append(values[o + 3]).append(',').append(values[o + 4]).append('\n');
+			if (off - minClockOffset > STALE_NS) continue;
 			feed((int) values[o], values[o + 1], values[o + 2], values[o + 3], values[o + 4], times[i]);
 		}
 		WMConfig cfg = WMConfig.get();
@@ -100,56 +96,8 @@ public final class GyroAim {
 		float yaw = Math.max(-lim, Math.min(lim, pendingYaw)), pitch = Math.max(-lim, Math.min(lim, pendingPitch));
 		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};
 		pendingYaw = pendingPitch = 0;
-		if (recording) {
-			rec.append("p,").append(System.nanoTime()).append(',').append(n).append(',').append(out[0]).append(',').append(out[1])
-				.append(',').append(s).append(',').append(stale).append('\n');
-			if (System.currentTimeMillis() >= recordUntil) finishRecording();
-		}
 		return out;
 	}
-
-	// ---- "Record gyro test": raw events and per-frame output to a CSV, for debugging real phones ----
-	private static boolean recording;
-	private static long recordUntil;
-	private static final StringBuilder rec = new StringBuilder();
-	/** Where the last recording was saved, or null. */
-	public static String lastRecording;
-
-	public static void startRecording(int seconds) {
-		rec.setLength(0);
-		WMConfig c = WMConfig.get();
-		rec.append("# WynnMobile gyro recording. e,timestampNs,kind,x,y,z,w  p,frameNs,events,yawOut,pitchOut,scale,skippedStale\n");
-		rec.append("# gyroScale=").append(c.gyroScale).append(" invertX=").append(c.gyroInvertX).append(" invertY=").append(c.gyroInvertY)
-			.append(" onlyWhileAiming=").append(c.gyroOnlyWhileAiming).append(" mouseScale=").append(mouseScale()).append(" version=2 (e lines end with w)\n");
-		recordUntil = System.currentTimeMillis() + seconds * 1000L;
-		recording = true;
-	}
-
-	public static boolean isRecording() {
-		return recording;
-	}
-
-	public static int recordingSecondsLeft() {
-		return (int) Math.max(0, (recordUntil - System.currentTimeMillis() + 999) / 1000);
-	}
-
-	private static void finishRecording() {
-		recording = false;
-		try {
-			java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
-			java.nio.file.Path f = dir.resolve("wynnmobile-gyro-" + System.currentTimeMillis() / 1000 + ".csv");
-			java.nio.file.Files.writeString(f, rec);
-			lastRecording = f.toString();
-			dev.wynnmobile.WynnMobile.LOGGER.info("Gyro recording saved to {}", f);
-		} catch (Exception e) {
-			lastRecording = "failed: " + e;
-		}
-		rec.setLength(0);
-		if (onRecordingSaved != null) onRecordingSaved.accept(lastRecording);
-	}
-
-	/** Set by the HUD to tell the player where the file went (keeps this class free of game classes). */
-	public static java.util.function.Consumer<String> onRecordingSaved;
 
 	// ---- filtering. All rates in rad/s, device axes. ----
 	/** Below this (after bias removal) the gyro is ignored: hand tremor and sensor noise. */
@@ -174,38 +122,13 @@ public final class GyroAim {
 	private static long winStart;
 	private static float wx, wy, wz, wMinX, wMaxX, wMinY, wMaxY, wMinZ, wMaxZ;
 	private static int wn;
-	// manual calibration
-	private static long calibrateUntil;
-	private static float cx, cy, cz;
-	private static int cn;
 	private static float smYaw, smPitch;
-
-	/** Hold the phone still (or lay it down) for about 1.5 s after calling this. */
-	public static void calibrateNow() {
-		if (useRotation) return; // the fused sensor does not drift
-		if (state == State.UNAVAILABLE || (state == State.UNTRIED && !Platform.isAndroid())) return;
-		calibrateUntil = -1; // armed: starts at the next gyro event
-		armedAt = System.nanoTime();
-	}
-
-	private static long armedAt;
-
-	public static boolean isCalibrating() {
-		// Give up if no gyro data arrives (sensor missing or not started).
-		if (calibrateUntil == -1 && System.nanoTime() - armedAt > 3_000_000_000L && armedAt != 0) calibrateUntil = 0;
-		return calibrateUntil != 0;
-	}
 
 	private static final long STALE_NS = 200_000_000L;
 	private static long minClockOffset = Long.MAX_VALUE;
 
-	/** Visible for tests. Feeds one raw sensor event (w = NaN when unknown, e.g. old recordings). */
-	static void feed(int kind, float x, float y, float z, long ts) {
-		feed(kind, x, y, z, Float.NaN, ts);
-	}
-
-	/** Visible for tests. Feeds one raw sensor event; for the rotation vector w is the sensor's 4th value. */
-	static void feed(int kind, float x, float y, float z, float w, long ts) {
+	/** Feeds one raw sensor event; for the rotation vector w is the sensor's 4th value. */
+	private static void feed(int kind, float x, float y, float z, float w, long ts) {
 		if (kind == 4 || kind == 5) {
 			feedRotation(x, y, z, w, kind == 5, ts);
 			return;
@@ -237,7 +160,6 @@ public final class GyroAim {
 
 		updateBias(x, y, z, ts);
 		x -= bx; y -= by; z -= bz;
-		if (calibrateUntil != 0) return; // no turning while calibrating
 
 		float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
 		float nx = ux / ul, ny = uy / ul, nz = uz / ul;
@@ -277,37 +199,6 @@ public final class GyroAim {
 	// ---- game rotation vector (preferred, like Amethyst's own gyro) ----
 	private static boolean useRotation, haveQ;
 
-	// ---- update rate, shown in settings and logged once ----
-	private static long rateWindowStart;
-	private static int rateCount;
-	private static float rateHz;
-	private static boolean rateLogged;
-
-	private static void countRate(int n) {
-		long now = System.nanoTime();
-		if (rateWindowStart == 0) rateWindowStart = now;
-		rateCount += n;
-		if (now - rateWindowStart >= 1_000_000_000L) {
-			rateHz = rateCount * 1e9f / (now - rateWindowStart);
-			rateCount = 0;
-			rateWindowStart = now;
-			if (!rateLogged && rateHz > 0) {
-				rateLogged = true;
-				dev.wynnmobile.WynnMobile.LOGGER.info("Gyro: {} at {} updates/s", useRotation ? "rotation vector" : "raw gyroscope", Math.round(rateHz));
-			}
-		}
-	}
-
-	/** Sensor updates per second over the last second while running, or 0. */
-	public static float rateHz() {
-		return state == State.RUNNING ? rateHz : 0;
-	}
-
-	/** True when Android's fused orientation sensor is used (no drift, nothing to calibrate). */
-	public static boolean usesRotationSensor() {
-		return useRotation;
-	}
-
 	// Previous and current rotation matrices (4x4, row-major), as Android's SensorManager builds them.
 	private static final float[] prevR = new float[16], curR = new float[16];
 	private static final float[] angleChange = new float[3];
@@ -332,7 +223,6 @@ public final class GyroAim {
 	 */
 	private static void feedRotation(float x, float y, float z, float sensorW, boolean negativeW, long ts) {
 		useRotation = true;
-		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
 		// A gap in the sensor stream (skipped backlog, paused game): the previous reading is stale, so
 		// start over instead of turning the camera by everything that happened during the gap.
 		if (haveQ && lastRotTs != 0 && (ts - lastRotTs > 200_000_000L || ts < lastRotTs)) resetRotation();
@@ -445,23 +335,6 @@ public final class GyroAim {
 
 	/** Learns the gyro's zero point whenever the phone is held still, so it does not drift. */
 	private static void updateBias(float x, float y, float z, long ts) {
-		if (calibrateUntil == -1) {
-			calibrateUntil = ts + 1_500_000_000L;
-			cx = cy = cz = 0;
-			cn = 0;
-		}
-		if (calibrateUntil > 0) {
-			cx += x; cy += y; cz += z; cn++;
-			if (ts >= calibrateUntil) {
-				if (cn > 0) {
-					bx = cx / cn; by = cy / cn; bz = cz / cn;
-					haveBias = true;
-				}
-				calibrateUntil = 0;
-				resetWindow(ts);
-			}
-			return;
-		}
 		float lim = haveBias ? BIAS_STEP : STILL_MAX;
 		boolean inRange = Math.abs(x - bx) < lim && Math.abs(y - by) < lim && Math.abs(z - bz) < lim;
 		if (wn == 0) resetWindow(ts);
@@ -489,28 +362,5 @@ public final class GyroAim {
 		wn = 0;
 		wMinX = wMinY = wMinZ = Float.MAX_VALUE;
 		wMaxX = wMaxY = wMaxZ = -Float.MAX_VALUE;
-	}
-
-	/** Visible for tests. */
-	static void resetForTest() {
-		haveUp = false;
-		haveGravity = false;
-		haveBias = false;
-		bx = by = bz = 0;
-		smYaw = smPitch = 0;
-		calibrateUntil = 0;
-		armedAt = 0;
-		useRotation = false;
-		resetRotation();
-		wn = 0;
-		lastGyroTs = 0;
-		pendingYaw = pendingPitch = 0;
-		state = State.RUNNING;
-	}
-
-	static float[] takePendingForTest() {
-		float[] r = {pendingYaw, pendingPitch};
-		pendingYaw = pendingPitch = 0;
-		return r;
 	}
 }

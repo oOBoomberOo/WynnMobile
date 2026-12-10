@@ -19,7 +19,7 @@ val releaseJars = tasks.register<Copy>("releaseJars") {
 	releaseGroups.forEach { (node, label) ->
 		dependsOn(":$node:build")
 		from(project(":$node").layout.buildDirectory.dir("libs")) {
-			include("*+$node.jar")
+			include("*-$modVersion+$node.jar") // only this version: old builds stay in libs
 			rename { "wynnmobile-touchcontroller-$modVersion+mc$label.jar" }
 		}
 	}

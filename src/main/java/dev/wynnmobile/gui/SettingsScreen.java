@@ -5,7 +5,6 @@ import dev.wynnmobile.WynnMobile;
 import dev.wynnmobile.camera.ActionCamera;
 import dev.wynnmobile.config.WMConfig;
 import dev.wynnmobile.control.TouchHud;
-import dev.wynnmobile.gyro.GyroAim;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
@@ -93,7 +92,7 @@ public class SettingsScreen extends WMScreen {
 			}, v -> Math.round(v) + " ms"));
 
 		Tab aim = tab("Aim & Gyro", Theme.ICON_AIM);
-		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone to aim, like a controller. In Action camera it turns your character (left/right and up/down) while the camera stays put." + gyroStatus(),
+		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone to aim, like a controller. In Action camera it turns your character (left/right and up/down) while the camera stays put.",
 			new String[] {"Off", "When aiming", "Always"}, () -> !c.gyroEnabled ? 0 : c.gyroOnlyWhileAiming ? 1 : 2, i -> {
 				c.gyroEnabled = i > 0;
 				c.gyroOnlyWhileAiming = i == 1;
@@ -102,22 +101,6 @@ public class SettingsScreen extends WMScreen {
 			0.2f, 3f, 0.05f, () -> c.gyroScale, v -> c.gyroScale = v, v -> Math.round(v * 100) + "%").enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro left/right", null, () -> c.gyroInvertX, v -> c.gyroInvertX = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro up/down", null, () -> c.gyroInvertY, v -> c.gyroInvertY = v).enabledWhen(() -> c.gyroEnabled));
-		aim.rows.add(new Rows.Action("Calibrate gyro", "Only needed on phones without Android's fused orientation sensor. If the view creeps while the phone is still: tap, then hold it still for 2 seconds.",
-			"Calibrate", () -> {
-				GyroAim.calibrateNow();
-				onClose();
-				dev.wynnmobile.MC.setScreen(null);
-			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && !GyroAim.usesRotationSensor() && minecraft != null && minecraft.player != null));
-		aim.rows.add(new Rows.Action("Record gyro test", "For troubleshooting: tap, then for 10 seconds turn the phone left and right, then tilt it up and down. Saves a file in the game folder to send to the developer.",
-			"Record", () -> {
-				GyroAim.onRecordingSaved = path -> {
-					var p = net.minecraft.client.Minecraft.getInstance().player;
-					if (p != null) p.displayClientMessage(Component.literal("\u00a7eGyro recording saved: \u00a7f" + path)/*?if <26.1 {*/, false/*?}*/);
-				};
-				GyroAim.startRecording(10);
-				onClose();
-				dev.wynnmobile.MC.setScreen(null);
-			}).enabledWhen(() -> c.gyroEnabled && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Header("Feedback"));
 		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
 			() -> c.aimOutline, v -> c.aimOutline = v));
@@ -150,12 +133,6 @@ public class SettingsScreen extends WMScreen {
 		fair.rows.add(new Rows.Header("About"));
 		String version = FabricLoader.getInstance().getModContainer("wynnmobile").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
 		fair.rows.add(new Rows.Text("WynnMobile " + version + ". Press F8 on a keyboard to turn the touch controls on or off.", Theme.SUBTLE));
-	}
-
-	private static String gyroStatus() {
-		float hz = GyroAim.rateHz();
-		if (hz <= 0) return "";
-		return " Sensor: " + Math.round(hz) + " updates/s" + (GyroAim.usesRotationSensor() ? " (fused orientation)." : " (raw gyroscope).");
 	}
 
 	private Tab tab(String name, int icon) {

@@ -403,12 +403,11 @@ public final class TouchHud {
 	private static void updateGyro(boolean inGame) {
 		Minecraft mc = Minecraft.getInstance();
 		WMConfig cfg = WMConfig.get();
-		boolean calibrating = dev.wynnmobile.gyro.GyroAim.isCalibrating();
-		boolean wanted = inGame && (calibrating || cfg.gyroEnabled);
+		boolean wanted = inGame && cfg.gyroEnabled;
 		dev.wynnmobile.gyro.GyroAim.setWanted(wanted);
 		if (!wanted) return;
 		float[] d = dev.wynnmobile.gyro.GyroAim.poll();
-		if (d == null || (d[0] == 0 && d[1] == 0) || calibrating || !cfg.gyroEnabled) return;
+		if (d == null || (d[0] == 0 && d[1] == 0) ) return;
 		if (cfg.gyroOnlyWhileAiming && !isAiming()) return;
 		if (ActionCamera.isActive()) ActionCamera.gyroTurn(d[0], d[1]); // turns the character; the camera stays put
 		else if (mc.player != null) mc.player.turn(d[0] / 0.15, d[1] / 0.15);
@@ -503,13 +502,6 @@ public final class TouchHud {
 		if (sprint) Draw.smallLabel(g, "SPRINT", joyCx, joyCy + joyR + 6, Draw.alpha(0xFFD54F, 1f));
 
 		renderControls(g, op);
-
-		if (dev.wynnmobile.gyro.GyroAim.isRecording()) {
-			Draw.label(g, "Recording gyro (" + dev.wynnmobile.gyro.GyroAim.recordingSecondsLeft() + " s): turn left/right, then tilt up/down", w / 2, h * 0.3f, 0xFFFF8A80);
-		}
-		if (dev.wynnmobile.gyro.GyroAim.isCalibrating()) {
-			Draw.label(g, "Hold the phone still: calibrating gyro", w / 2, h * 0.3f, 0xFFFFD54F);
-		}
 
 		if (usesMouseFallback() && dev.wynnmobile.Platform.isAndroid()) renderSingleTouchWarning(g, w);
 	}

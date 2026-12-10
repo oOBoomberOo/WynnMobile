@@ -123,7 +123,7 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 ## Added in 0.2.5
 
-- **Gyro filtering** (`gyro/GyroAim`). The helper now prefers Android's fused gravity sensor for "up" (steady during jerks), falling back to a heavily smoothed accelerometer. The gyro's zero point (bias) is learned from still windows (0.8 s with readings within 0.035 rad/s; a learned bias only moves 0.04 rad/s per window, so a slow pan is not mistaken for drift), or on demand with Calibrate gyro (1.5 s average). After bias removal: a soft dead zone from 0.03 to 0.09 rad/s, smoothing below 0.35 rad/s, a 4 rad/s cap on jerks and at most 30 degrees per frame.
+- **Gyro filtering** (`gyro/GyroAim`). The helper now prefers Android's fused gravity sensor for "up" (steady during jerks), falling back to a heavily smoothed accelerometer. The gyro's zero point (bias) is learned from still windows (0.8 s with readings within 0.035 rad/s; a learned bias only moves 0.04 rad/s per window, so a slow pan is not mistaken for drift). After bias removal: a soft dead zone from 0.03 to 0.09 rad/s, smoothing below 0.35 rad/s, a 4 rad/s cap on jerks and at most 30 degrees per frame.
 - **Attack as an aim pad** (`control/TouchHud`). The Attack touch area is 1.8x its drawn radius. Release without moving past the jitter margin (max(6, 0.35 unit) GUI px) attacks once; holding still for 250 ms starts repeat attacks; moving past the margin turns the camera and the release does not attack.
 - **Dialogue detection** (`wynn/Dialogue`, `GuiMixin`). Wynncraft draws NPC dialogue in the action bar with fonts under `hud/dialogue/` (the same signal Wynntils' DialogueModel uses). The Next button shows while such a message was seen in the last 3 s.
 - **Per-button opacity** (`Placement.opacity`, layout editor Solider/Clearer).
@@ -160,7 +160,7 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 ## Added in 0.3.8
 
-- **Record gyro test** (Aim & Gyro). Writes 10 s of raw sensor events (`e,timestampNs,kind,x,y,z`) and per-frame output (`p,frameNs,events,yawOut,pitchOut,scale`) to `wynnmobile-gyro-<time>.csv` in the game folder. `tools/testing/GyroReplay.java` replays such a file through `GyroAim` and prints a timeline, so real-phone problems can be reproduced in the cloud.
+- **Record gyro test** (removed in 0.5.4 with the Calibrate gyro button and the settings rate readout: debugging aids no longer needed once the gyro was fixed).
 - **0.3.9: the sensor queue is drained every frame.** `ASensorEventQueue_getEvents` returns one event per call on real phones (one packet off the sensor socket). The helper stopped after a short read, so it took one reading per frame: at 30 fps half the 60/s readings piled up, the camera lagged seconds behind and Android dropped readings (a 5.8 s hole in a user recording). It now calls until the queue is empty, sends all four rotation vector values (w no longer rebuilt), skips readings more than 200 ms old (age = clock offset minus the smallest offset seen, so the boot-time sensor clock needs no conversion) and restarts the matrix after a gap. The desktop fake libandroid returns one event per call like a phone; `tools/testing/DrainTest.java` checks lag stays under one frame.
 - **0.4.0: gyro in Action camera** (`ActionCamera.gyroTurn`). The same readings turn the character (yaw and pitch) instead of the camera, which keeps its fixed angle. A gyro turn cancels a tap turn, adjusts the attack-pad aim direction while dragging, and is held for 0.7 s while running, like a tap.
 
