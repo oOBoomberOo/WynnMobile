@@ -434,6 +434,10 @@ public final class TouchHud {
 
 	private static boolean canInteract() {
 		Minecraft mc = Minecraft.getInstance();
+		// Holding something usable: teleport scrolls, potions, food, trinkets, compass, quest book...
+		// Every non-weapon item in Wynncraft does something on right-click (a weapon's is a spell click).
+		if (mc.player != null && !mc.player.getMainHandItem().isEmpty()
+			&& !dev.wynnmobile.combat.ClassDetector.isWeapon(mc.player.getMainHandItem())) return true;
 		HitResult hit = mc.hitResult;
 		if (hit == null || mc.level == null) return false;
 		if (hit.getType() == HitResult.Type.ENTITY) return true;

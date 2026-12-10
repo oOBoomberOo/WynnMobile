@@ -19,7 +19,7 @@ WynnMobile is a small client-side mod for Minecraft Java Edition. It adds on-scr
 - **Big Attack button.** Tap to attack. Hold it still to keep attacking. Drag on it, or on the ring around it, to aim instead; a drag never attacks. Archers attack with right click, and the mod switches for you.
 - **Four spell buttons.** Each press casts one spell by sending its 3-click combo for you. One press is one spell.
 - **Action camera.** An optional fixed camera, like Minecraft Dungeons. Your character faces where you run.
-- **Contextual Use button.** It appears when you look at an NPC, a mob or a block with a menu (like a chest).
+- **Contextual Use button.** It appears when you look at an NPC, a mob or a block with a menu (like a chest), and whenever you hold something usable that isn't your weapon: teleport scrolls, potions, food, trinkets and so on.
 - **Menu helpers.** Shift, Drop and Close buttons in inventories and chests.
 - **Real multi-touch** through Amethyst's built-in TouchController channel. Walk, look and cast at the same time.
 - **Layout editor.** Move, resize or hide any button.
