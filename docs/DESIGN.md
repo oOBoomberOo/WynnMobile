@@ -145,3 +145,8 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 - **Gyro uses phone axes, like Amethyst.** Yaw is the turn about the phone's own up/down axis and pitch the tilt about its own left/right axis, however far back the phone is tilted (world "up" only decides which landscape side is up). The world-up projection used before made tilts feel like they went the wrong way when the phone was held tilted back.
 - **Default speed 2.5x** (new config key `gyroSpeed`). Amethyst feeds the gyro into the mouse at 1000 px per radian, and vanilla's default mouse sensitivity turns 0.15 degrees per pixel, so its gyro turns the camera about 2.6 degrees per degree. 1.0x felt dead in comparison.
+
+## Changed in 0.3.6
+
+- **Gyro is a line-by-line port of Amethyst's GyroControl**: game rotation vector -> `getRotationMatrixFromVector` -> `getAngleChange` against the previous matrix -> 2-sample average -> collected until 1.13 px on one axis (1.3 px on both) at 1000 px per radian -> Amethyst's landscape factors -> 0.15 degrees per pixel. `gyroSpeed` 2.6 equals Amethyst's default. No dead zone, no step dropping, no per-frame cap.
+- **Sensor rate is set within the sensor's limits** (`ASensor_getMinDelay`, with slower fallbacks). An invalid request left the queue at Android's slow default, which made the gyro laggy and narrow and big steps ambiguous. The measured rate is logged and shown under Aim & Gyro.

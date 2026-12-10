@@ -92,12 +92,12 @@ public class SettingsScreen extends Screen {
 			}, v -> Math.round(v) + " ms"));
 
 		Tab aim = tab("Aim & Gyro", Theme.ICON_AIM);
-		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone for fine aim, like a controller. Off in Action camera.",
+		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone for fine aim, like a controller. Off in Action camera." + gyroStatus(),
 			new String[] {"Off", "When aiming", "Always"}, () -> !c.gyroEnabled ? 0 : c.gyroOnlyWhileAiming ? 1 : 2, i -> {
 				c.gyroEnabled = i > 0;
 				c.gyroOnlyWhileAiming = i == 1;
 			}));
-		aim.rows.add(new Rows.Slider("Gyro speed", "Camera degrees per degree the phone turns. 2.5x feels like Amethyst's own gyro.",
+		aim.rows.add(new Rows.Slider("Gyro speed", "Camera degrees per degree the phone turns. 2.6x is the same as Amethyst's own gyro at its default settings.",
 			0.5f, 8f, 0.1f, () -> c.gyroSpeed, v -> c.gyroSpeed = v, v -> String.format("%.1fx", v)).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro left/right", null, () -> c.gyroInvertX, v -> c.gyroInvertX = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro up/down", null, () -> c.gyroInvertY, v -> c.gyroInvertY = v).enabledWhen(() -> c.gyroEnabled));
@@ -139,6 +139,12 @@ public class SettingsScreen extends Screen {
 		fair.rows.add(new Rows.Header("About"));
 		String version = FabricLoader.getInstance().getModContainer("wynnmobile").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
 		fair.rows.add(new Rows.Text("WynnMobile " + version + ". Press F8 on a keyboard to turn the touch controls on or off.", Theme.SUBTLE));
+	}
+
+	private static String gyroStatus() {
+		float hz = GyroAim.rateHz();
+		if (hz <= 0) return "";
+		return " Sensor: " + Math.round(hz) + " updates/s" + (GyroAim.usesRotationSensor() ? " (fused orientation)." : " (raw gyroscope).");
 	}
 
 	private Tab tab(String name, int icon) {

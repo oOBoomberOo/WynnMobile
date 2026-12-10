@@ -31,6 +31,7 @@ ASensorEventQueue *ASensorManager_createEventQueue(ASensorManager *m, ALooper *l
 int ASensorEventQueue_enableSensor(ASensorEventQueue *q, const ASensor *s);
 int ASensorEventQueue_disableSensor(ASensorEventQueue *q, const ASensor *s);
 int ASensorEventQueue_setEventRate(ASensorEventQueue *q, const ASensor *s, int usec);
+int ASensor_getMinDelay(const ASensor *s);
 long ASensorEventQueue_getEvents(ASensorEventQueue *q, ASensorEvent *events, unsigned long count);
 ALooper *ALooper_prepare(int opts);
 
@@ -43,6 +44,16 @@ ALooper *ALooper_prepare(int opts);
 static ASensorEventQueue *queue;
 static const ASensor *gyro, *accel, *grav, *rotv;
 static int enabled;
+
+static void setRate(const ASensor *s, int periodUs) {
+	int min = ASensor_getMinDelay(s);
+	int p = periodUs > min ? periodUs : min;
+	if (p <= 0) p = 10000;
+	if (ASensorEventQueue_setEventRate(queue, s, p) < 0) {
+		/* try a little slower before giving up */
+		if (ASensorEventQueue_setEventRate(queue, s, p * 2) < 0) ASensorEventQueue_setEventRate(queue, s, 20000);
+	}
+}
 
 /* Returns 1 when a gyroscope exists and is now enabled, 0 if there is none, negative on error. */
 JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, jclass cls, jint periodUs) {
@@ -62,12 +73,15 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_start0(JNIEnv *env, j
 	}
 	if (!enabled && rotv) {
 		ASensorEventQueue_enableSensor(queue, rotv);
-		ASensorEventQueue_setEventRate(queue, rotv, periodUs);
+		/* Without a valid rate the queue stays at the default (as slow as 5 updates a second on
+		   some phones), which makes aiming laggy and big turns ambiguous. Never ask for faster
+		   than the sensor allows, or the request is refused. */
+		setRate(rotv, periodUs);
 		enabled = 2;
 	}
 	if (!enabled) {
 		ASensorEventQueue_enableSensor(queue, gyro);
-		ASensorEventQueue_setEventRate(queue, gyro, periodUs);
+		setRate(gyro, periodUs);
 		if (grav) {
 			ASensorEventQueue_enableSensor(queue, grav);
 			ASensorEventQueue_setEventRate(queue, grav, periodUs * 4);

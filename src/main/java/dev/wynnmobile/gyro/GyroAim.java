@@ -48,8 +48,7 @@ public final class GyroAim {
 			if (r == 1) {
 				state = State.RUNNING;
 				lastGyroTs = 0;
-				haveQ = false; // no jump from an old orientation
-				accYaw = accPitch = prevYaw = prevPitch = 0;
+				resetRotation(); // no jump from an old orientation
 				pendingYaw = pendingPitch = 0;
 				WynnMobile.LOGGER.info("Gyro aiming ready");
 			} else {
@@ -66,10 +65,12 @@ public final class GyroAim {
 	public static float[] poll() {
 		if (state != State.RUNNING) return null;
 		int n = NativeGyro.read0(values, times, MAX);
+		countRate(n);
 		for (int i = 0; i < n; i++) feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
 		WMConfig cfg = WMConfig.get();
-		float s = cfg.gyroSpeed;
-		float yaw = Math.max(-30, Math.min(30, pendingYaw)), pitch = Math.max(-30, Math.min(30, pendingPitch));
+		float s = useRotation ? cfg.gyroSpeed / AMETHYST_SPEED : cfg.gyroSpeed;
+		float lim = useRotation ? 180 : 30;
+		float yaw = Math.max(-lim, Math.min(lim, pendingYaw)), pitch = Math.max(-lim, Math.min(lim, pendingPitch));
 		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};
 		pendingYaw = pendingPitch = 0;
 		return out;
@@ -192,76 +193,159 @@ public final class GyroAim {
 
 	// ---- game rotation vector (preferred, like Amethyst's own gyro) ----
 	private static boolean useRotation, haveQ;
-	private static double qx, qy, qz, qw;
-	private static float accYaw, accPitch, prevYaw, prevPitch;
-	/** Movement is collected and handed on once it passes this (degrees), so tiny jitter never moves the view but slow aim is kept. */
-	private static final float RELEASE_DEG = 0.04f;
-	/** A single sensor step larger than this (degrees) is a glitch, not a hand movement. */
-	private static final float MAX_STEP_DEG = 25f;
+
+	// ---- update rate, shown in settings and logged once ----
+	private static long rateWindowStart;
+	private static int rateCount;
+	private static float rateHz;
+	private static boolean rateLogged;
+
+	private static void countRate(int n) {
+		long now = System.nanoTime();
+		if (rateWindowStart == 0) rateWindowStart = now;
+		rateCount += n;
+		if (now - rateWindowStart >= 1_000_000_000L) {
+			rateHz = rateCount * 1e9f / (now - rateWindowStart);
+			rateCount = 0;
+			rateWindowStart = now;
+			if (!rateLogged && rateHz > 0) {
+				rateLogged = true;
+				dev.wynnmobile.WynnMobile.LOGGER.info("Gyro: {} at {} updates/s", useRotation ? "rotation vector" : "raw gyroscope", Math.round(rateHz));
+			}
+		}
+	}
+
+	/** Sensor updates per second over the last second while running, or 0. */
+	public static float rateHz() {
+		return state == State.RUNNING ? rateHz : 0;
+	}
 
 	/** True when Android's fused orientation sensor is used (no drift, nothing to calibrate). */
 	public static boolean usesRotationSensor() {
 		return useRotation;
 	}
 
+	// Previous and current rotation matrices (4x4, row-major), as Android's SensorManager builds them.
+	private static final float[] prevR = new float[16], curR = new float[16];
+	private static final float[] angleChange = new float[3];
+	private static int warmup;
+	// Amethyst's 2-sample moving average ("gyro smoothing", on by default there).
+	private static final float[][] history = new float[2][3];
+	private static int historyIndex = -1;
+	private static float xTotal, yTotal;
+	// Sub-threshold movement waiting to be applied, in Amethyst's mouse-pixel units.
+	private static float storedX, storedY;
+	private static final float SINGLE_AXIS_THRESHOLD = 1.13f, MULTI_AXIS_THRESHOLD = 1.3f;
+	/** Amethyst turns 1 radian of phone rotation into 1000 mouse pixels; vanilla turns a pixel into 0.15 degrees. */
+	private static final float PIXELS_PER_RADIAN = 1000f, DEGREES_PER_PIXEL = 0.15f;
+	/** gyroSpeed that equals Amethyst's default: 1000 px/rad x 0.15 deg/px = 150 deg/rad. */
+	public static final float AMETHYST_SPEED = (float) (PIXELS_PER_RADIAN * DEGREES_PER_PIXEL / Math.toDegrees(1));
+
 	/**
-	 * Android's game rotation vector is the phone's orientation, already fused from gyroscope and
-	 * accelerometer and corrected for drift. The change between two readings is the exact turn of
-	 * the phone, so no bias, dead zone or "up" estimation is needed.
+	 * A line-by-line port of Amethyst's GyroControl.onSensorChanged (customcontrols/mouse/GyroControl.java):
+	 * game rotation vector -> rotation matrix -> SensorManager.getAngleChange against the previous
+	 * matrix -> 2-sample average -> collected until it passes 1.13 px on one axis (1.3 px both) ->
+	 * applied with the landscape factors Amethyst uses. Results are degrees for the camera.
 	 */
 	private static void feedRotation(float x, float y, float z, boolean negativeW, long ts) {
 		useRotation = true;
-		// w's sign matters: (x, y, z, +w) and (x, y, z, -w) are different orientations. 0.3.2 assumed
-		// +w, which mirrored the turn and made it crawl then jump whenever the real w went negative.
+		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
+		System.arraycopy(curR, 0, prevR, 0, 16);
 		double w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
-		if (negativeW) w = -w;
+		getRotationMatrixFromVector(curR, x, y, z, (float) (negativeW ? -w : w));
 		if (!haveQ) {
-			qx = x; qy = y; qz = z; qw = w;
 			haveQ = true;
+			warmup = 2; // Amethyst: the first readings can be bogus
 			return;
 		}
-		// delta in the phone's own frame: d = conj(prev) * cur
-		double dw = qw * w + qx * x + qy * y + qz * z;
-		double dx = qw * x - qx * w - qy * z + qz * y;
-		double dy = qw * y + qx * z - qy * w - qz * x;
-		double dz = qw * z - qx * y + qy * x - qz * w;
-		// "up" (world +z) seen from the phone, from the previous orientation
-		double ux0 = 2 * (qx * qz - qw * qy), uy0 = 2 * (qy * qz + qw * qx), uz0 = 1 - 2 * (qx * qx + qy * qy);
-		qx = x; qy = y; qz = z; qw = w;
-		if (dw < 0) { dw = -dw; dx = -dx; dy = -dy; dz = -dz; }
-		double vl = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if (vl < 1e-9) return;
-		double angle = 2 * Math.atan2(vl, dw);
-		if (Math.toDegrees(angle) > MAX_STEP_DEG) return;
-		double rx = dx / vl * angle, ry = dy / vl * angle, rz = dz / vl * angle; // radians, phone frame
-		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
-		ux = (float) ux0; uy = (float) uy0; uz = (float) uz0;
-		haveUp = true;
-		// Phone-axis mapping, like Amethyst and console gyro aiming: turning the phone about its own
-		// up/down axis turns the view, tilting it about its own left/right axis looks up or down,
-		// however far back the phone is tilted. "Up" only decides which way the phone is held.
-		double yaw, pitch;
-		if (Math.abs(ux0) >= Math.abs(uy0)) { // landscape
-			double s = Math.signum(ux0) == 0 ? 1 : Math.signum(ux0);
-			yaw = s * rx;
-			pitch = -s * ry;
-		} else { // portrait
-			double s = Math.signum(uy0);
-			yaw = s * ry;
-			pitch = s * rx;
+		if (warmup > 0) {
+			warmup--;
+			return;
 		}
-		float yd = (float) Math.toDegrees(-yaw), pd = (float) Math.toDegrees(-pitch);
-		// light smoothing: average with the previous step (Amethyst's "gyro smoothing")
-		float sy = (yd + prevYaw) * 0.5f, sp = (pd + prevPitch) * 0.5f;
-		prevYaw = yd;
-		prevPitch = pd;
-		accYaw += sy;
-		accPitch += sp;
-		if (Math.abs(accYaw) + Math.abs(accPitch) > RELEASE_DEG) {
-			pendingYaw += accYaw;
-			pendingPitch += accPitch;
-			accYaw = accPitch = 0;
+		getAngleChange(angleChange, curR, prevR);
+		damper(angleChange);
+		float sens = 1f; // speed is applied in poll() as gyroSpeed / AMETHYST_SPEED
+		storedX += xAvg * PIXELS_PER_RADIAN * sens;
+		storedY += yAvg * PIXELS_PER_RADIAN * sens;
+		// Landscape factors (Amethyst: ROTATION_90 / orientation 225..315 -> x -1, y 1; the other side -> x 1, y -1).
+		// Which side is up comes from the matrix: world up in phone coordinates is its bottom row.
+		float upX = curR[8], upY = curR[9];
+		float xFactor, yFactor;
+		boolean swap = Math.abs(upY) > Math.abs(upX); // portrait (Amethyst swaps X and Y there)
+		if (!swap) {
+			xFactor = upX >= 0 ? -1 : 1;
+			yFactor = upX >= 0 ? 1 : -1;
+		} else {
+			xFactor = upY >= 0 ? 1 : -1;
+			yFactor = upY >= 0 ? 1 : -1;
 		}
+		float ax = Math.abs(storedX), ay = Math.abs(storedY);
+		float mouseDx = 0, mouseDy = 0;
+		if (ax + ay > MULTI_AXIS_THRESHOLD) {
+			mouseDx = -((swap ? storedY : storedX) * xFactor);
+			mouseDy = (swap ? storedX : storedY) * yFactor;
+			storedX = storedY = 0;
+		} else {
+			if (ax > SINGLE_AXIS_THRESHOLD) {
+				mouseDx = -((swap ? storedY : storedX) * xFactor);
+				storedX = 0;
+			}
+			if (ay > SINGLE_AXIS_THRESHOLD) {
+				mouseDy = (swap ? storedX : storedY) * yFactor;
+				storedY = 0;
+			}
+		}
+		// Amethyst moves the mouse; Minecraft turns 0.15 degrees per pixel at default sensitivity.
+		pendingYaw += mouseDx * DEGREES_PER_PIXEL;
+		pendingPitch += mouseDy * DEGREES_PER_PIXEL;
+	}
+
+	private static float xAvg, yAvg;
+
+	private static void damper(float[] a) {
+		historyIndex++;
+		if (historyIndex >= history.length) historyIndex = 0;
+		xTotal -= history[historyIndex][1];
+		yTotal -= history[historyIndex][2];
+		System.arraycopy(a, 0, history[historyIndex], 0, 3);
+		xTotal += history[historyIndex][1];
+		yTotal += history[historyIndex][2];
+		xAvg = xTotal / history.length;
+		yAvg = yTotal / history.length;
+	}
+
+	private static void resetRotation() {
+		haveQ = false;
+		historyIndex = -1;
+		xTotal = yTotal = xAvg = yAvg = 0;
+		for (float[] h : history) java.util.Arrays.fill(h, 0);
+		storedX = storedY = 0;
+	}
+
+	/** android.hardware.SensorManager.getRotationMatrixFromVector, 4x4 form. */
+	static void getRotationMatrixFromVector(float[] R, float q1, float q2, float q3, float q0) {
+		float sq_q1 = 2 * q1 * q1, sq_q2 = 2 * q2 * q2, sq_q3 = 2 * q3 * q3;
+		float q1_q2 = 2 * q1 * q2, q3_q0 = 2 * q3 * q0, q1_q3 = 2 * q1 * q3;
+		float q2_q0 = 2 * q2 * q0, q2_q3 = 2 * q2 * q3, q1_q0 = 2 * q1 * q0;
+		R[0] = 1 - sq_q2 - sq_q3; R[1] = q1_q2 - q3_q0; R[2] = q1_q3 + q2_q0; R[3] = 0;
+		R[4] = q1_q2 + q3_q0; R[5] = 1 - sq_q1 - sq_q3; R[6] = q2_q3 - q1_q0; R[7] = 0;
+		R[8] = q1_q3 - q2_q0; R[9] = q2_q3 + q1_q0; R[10] = 1 - sq_q1 - sq_q2; R[11] = 0;
+		R[12] = R[13] = R[14] = 0; R[15] = 1;
+	}
+
+	/** android.hardware.SensorManager.getAngleChange, 4x4 form. */
+	static void getAngleChange(float[] angle, float[] R, float[] prevR) {
+		float ri0 = R[0], ri1 = R[1], ri2 = R[2], ri3 = R[4], ri4 = R[5], ri5 = R[6], ri6 = R[8], ri7 = R[9], ri8 = R[10];
+		float pri0 = prevR[0], pri1 = prevR[1], pri2 = prevR[2], pri3 = prevR[4], pri4 = prevR[5], pri5 = prevR[6],
+			pri6 = prevR[8], pri7 = prevR[9], pri8 = prevR[10];
+		float rd1 = pri0 * ri1 + pri3 * ri4 + pri6 * ri7;
+		float rd4 = pri1 * ri1 + pri4 * ri4 + pri7 * ri7;
+		float rd6 = pri2 * ri0 + pri5 * ri3 + pri8 * ri6;
+		float rd7 = pri2 * ri1 + pri5 * ri4 + pri8 * ri7;
+		float rd8 = pri2 * ri2 + pri5 * ri5 + pri8 * ri8;
+		angle[0] = (float) Math.atan2(rd1, rd4);
+		angle[1] = (float) Math.asin(Math.max(-1, Math.min(1, -rd7)));
+		angle[2] = (float) Math.atan2(-rd6, rd8);
 	}
 
 	/** Learns the gyro's zero point whenever the phone is held still, so it does not drift. */
@@ -321,8 +405,8 @@ public final class GyroAim {
 		smYaw = smPitch = 0;
 		calibrateUntil = 0;
 		armedAt = 0;
-		useRotation = haveQ = false;
-		accYaw = accPitch = prevYaw = prevPitch = 0;
+		useRotation = false;
+		resetRotation();
 		wn = 0;
 		lastGyroTs = 0;
 		pendingYaw = pendingPitch = 0;

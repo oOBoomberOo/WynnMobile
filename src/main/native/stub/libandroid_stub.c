@@ -7,3 +7,4 @@ int ASensorEventQueue_disableSensor(void *q, void *s) { return 0; }
 int ASensorEventQueue_setEventRate(void *q, void *s, int u) { return 0; }
 long ASensorEventQueue_getEvents(void *q, void *e, unsigned long c) { return 0; }
 void *ALooper_prepare(int o) { return 0; }
+int ASensor_getMinDelay(void *s) { return 0; }
