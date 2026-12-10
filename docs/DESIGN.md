@@ -135,3 +135,8 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 ## Changed in 0.3.2
 
 - **Gyro uses the game rotation vector** (Android sensor type 15, fused and drift-corrected; Amethyst's GyroControl uses it too). Each step takes the orientation change in the phone's frame, d = conj(q_prev) * q_cur, as a rotation vector, and splits it into yaw (about world up, read from q) and pitch (about the screen's right axis). Steps are averaged in pairs and collected until they pass 0.04 degrees, so jitter never moves the view but slow aim is kept (the old 0.03 rad/s dead zone threw slow aim away). Steps over 25 degrees are dropped as glitches. The raw gyroscope path with bias learning stays as a fallback.
+
+## Changed in 0.3.3
+
+- **Gyro fix.** The rotation vector's w is sent as its sign (event kind 4 for w >= 0, 5 for w < 0). 0.3.2 rebuilt w as always positive, which is a different orientation whenever the real w is negative (that depends on the compass heading), so turns were mirrored, crawled, then jumped. `GyroAimTest` now checks a full turn at eight headings; the 0.3.2 behaviour fails it.
+- **Tap turn eases in.** A tap in Action camera sets a target; `ActionCamera.frame()` closes 1 - e^(-14 dt) of the remaining angle each frame (minimum 120 degrees per second), so a turn takes about 0.2 s. Aiming with Attack cancels it.

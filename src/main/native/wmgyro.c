@@ -94,7 +94,7 @@ JNIEXPORT void JNICALL Java_dev_wynnmobile_gyro_NativeGyro_stop0(JNIEnv *env, jc
 }
 
 /*
- * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity, 4 for game rotation vector (quaternion x, y, z);
+ * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity, 4 or 5 for game rotation vector (quaternion x, y, z; 5 means w < 0);
  * values[i*4+1..3] = x, y, z; times[i] = timestamp in ns. Returns the number copied.
  */
 JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jclass cls, jfloatArray values, jlongArray times, jint max) {
@@ -114,6 +114,8 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jc
 			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : ev[i].type == TYPE_GRAVITY ? 3
 				: ev[i].type == TYPE_GAME_ROTATION_VECTOR ? 4 : 0;
 			if (!kind) continue;
+			/* The quaternion's w is rebuilt in Java from x, y, z; only its sign is lost, so send it as kind 5. */
+			if (kind == 4 && ev[i].data[3] < 0) kind = 5;
 			out[k * 4] = (float) kind;
 			out[k * 4 + 1] = ev[i].data[0];
 			out[k * 4 + 2] = ev[i].data[1];

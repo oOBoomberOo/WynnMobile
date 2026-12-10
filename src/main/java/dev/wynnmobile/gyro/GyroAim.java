@@ -122,8 +122,8 @@ public final class GyroAim {
 
 	/** Visible for tests. Feeds one raw sensor event. */
 	static void feed(int kind, float x, float y, float z, long ts) {
-		if (kind == 4) {
-			feedRotation(x, y, z, ts);
+		if (kind == 4 || kind == 5) {
+			feedRotation(x, y, z, kind == 5, ts);
 			return;
 		}
 		if (kind == 2 || kind == 3) {
@@ -203,9 +203,12 @@ public final class GyroAim {
 	 * accelerometer and corrected for drift. The change between two readings is the exact turn of
 	 * the phone, so no bias, dead zone or "up" estimation is needed.
 	 */
-	private static void feedRotation(float x, float y, float z, long ts) {
+	private static void feedRotation(float x, float y, float z, boolean negativeW, long ts) {
 		useRotation = true;
+		// w's sign matters: (x, y, z, +w) and (x, y, z, -w) are different orientations. 0.3.2 assumed
+		// +w, which mirrored the turn and made it crawl then jump whenever the real w went negative.
 		double w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+		if (negativeW) w = -w;
 		if (!haveQ) {
 			qx = x; qy = y; qz = z; qw = w;
 			haveQ = true;

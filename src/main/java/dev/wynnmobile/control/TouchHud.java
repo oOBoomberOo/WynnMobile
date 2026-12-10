@@ -278,6 +278,7 @@ public final class TouchHud {
 		SpellCaster.update();
 		SpellCaster.updateBuffered();
 		updateGyro(inGame);
+		ActionCamera.frame();
 	}
 
 	/** Fallback single pointer from the (ungrabbed) mouse, used when multi-touch is unavailable. */

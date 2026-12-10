@@ -154,11 +154,48 @@ public final class ActionCamera {
 		Vec3 d = target.subtract(p.getEyePosition());
 		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
 		float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
-		p.setYRot(yaw);
-		p.setYHeadRot(yaw);
-		p.setXRot(Mth.clamp(pitch, -90, 90));
-		facePitch = p.getXRot();
-		faceUntil = System.currentTimeMillis() + FACE_HOLD_MS;
+		// Turn smoothly toward it over a few frames (see frame()), not in one jump.
+		turnYaw = yaw;
+		turnPitch = Mth.clamp(pitch, -90, 90);
+		turning = true;
+		lastFrameNs = 0;
+		facePitch = turnPitch;
+		faceUntil = System.currentTimeMillis() + FACE_HOLD_MS + 400;
+	}
+
+	private static boolean turning;
+	private static float turnYaw, turnPitch;
+	private static long lastFrameNs;
+	/** Ease-out speed of the tap turn: about 90% of the way in 0.16 s. */
+	private static final float TURN_RATE = 14f;
+	/** ...but never slower than this, so the last few degrees do not crawl (degrees per second). */
+	private static final float TURN_MIN_SPEED = 120f;
+
+	/** Called every frame: advances a tap turn. Stops at once if you start aiming or the camera yields. */
+	public static void frame() {
+		if (!turning) return;
+		LocalPlayer p = Minecraft.getInstance().player;
+		if (p == null || !isActive() || aiming) {
+			turning = false;
+			return;
+		}
+		long now = System.nanoTime();
+		float dt = lastFrameNs == 0 ? 1 / 60f : Math.min(0.1f, (now - lastFrameNs) / 1e9f);
+		lastFrameNs = now;
+		float dy = Mth.wrapDegrees(turnYaw - p.getYRot()), dp = turnPitch - p.getXRot();
+		float k = 1 - (float) Math.exp(-TURN_RATE * dt);
+		float minStep = TURN_MIN_SPEED * dt;
+		float sy = step(dy, k, minStep), sp = step(dp, k, minStep);
+		p.setYRot(p.getYRot() + sy);
+		p.setYHeadRot(p.getYRot());
+		p.setXRot(p.getXRot() + sp);
+		if (Math.abs(dy - sy) < 0.05f && Math.abs(dp - sp) < 0.05f) turning = false;
+	}
+
+	private static float step(float remaining, float k, float minStep) {
+		float s = remaining * k;
+		if (Math.abs(s) < minStep) s = Math.copySign(Math.min(minStep, Math.abs(remaining)), remaining);
+		return s;
 	}
 
 	/** How long a tap keeps the character facing the tapped direction before running turns it again. */
@@ -176,7 +213,7 @@ public final class ActionCamera {
 		float pitch = recentlyFaced ? facePitch : WMConfig.get().actionAimPitch;
 		if (aiming) {
 			setFacing(p, aimYaw, WMConfig.get().actionAimPitch);
-		} else if (mag > 0) {
+		} else if (mag > 0 && !turning) {
 			float moveYaw = camYaw + (float) Math.toDegrees(Math.atan2(jx, jy));
 			if (!recentlyFaced) setFacing(p, moveYaw, pitch);
 		}

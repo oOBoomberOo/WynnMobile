@@ -127,7 +127,7 @@ All settings are saved in `config/wynnmobile.json`. You can edit this file by ha
 
 ## Fair play and Wynncraft rules
 
-**What turns your character, and nothing else does:** your thumb on the look area or the Attack button, the joystick (in Action camera you face where you run), the phone's gyro if you turn it on, and a tap on the screen (one turn toward the exact point under your finger, held for 0.7 s, with no snapping to nearby mobs). Nothing turns toward a mob by itself or follows one.
+**What turns your character, and nothing else does:** your thumb on the look area or the Attack button, the joystick (in Action camera you face where you run), the phone's gyro if you turn it on, and a tap on the screen (one smooth turn, about 0.2 s, toward the exact point under your finger, held for 0.7 s, with no snapping to nearby mobs). Nothing turns toward a mob by itself or follows one.
 
 WynnMobile is built to follow the [Wynncraft Game & Forum Rules](https://forums.wynncraft.com/threads/game-forum-rules.111874/).
 
