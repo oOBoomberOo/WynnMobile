@@ -107,6 +107,16 @@ public class SettingsScreen extends Screen {
 				onClose();
 				minecraft.setScreen(null);
 			}).enabledWhen(() -> c.gyroEnabled && Platform.isAndroid() && !GyroAim.usesRotationSensor() && minecraft != null && minecraft.player != null));
+		aim.rows.add(new Rows.Action("Record gyro test", "For troubleshooting: tap, then for 10 seconds turn the phone left and right, then tilt it up and down. Saves a file in the game folder to send to the developer.",
+			"Record", () -> {
+				GyroAim.onRecordingSaved = path -> {
+					var p = net.minecraft.client.Minecraft.getInstance().player;
+					if (p != null) p.displayClientMessage(Component.literal("\u00a7eGyro recording saved: \u00a7f" + path), false);
+				};
+				GyroAim.startRecording(10);
+				onClose();
+				minecraft.setScreen(null);
+			}).enabledWhen(() -> c.gyroEnabled && minecraft != null && minecraft.player != null));
 		aim.rows.add(new Rows.Header("Feedback"));
 		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
 			() -> c.aimOutline, v -> c.aimOutline = v));

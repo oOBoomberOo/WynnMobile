@@ -478,6 +478,9 @@ public final class TouchHud {
 
 		renderControls(g, op);
 
+		if (dev.wynnmobile.gyro.GyroAim.isRecording()) {
+			Draw.label(g, "Recording gyro (" + dev.wynnmobile.gyro.GyroAim.recordingSecondsLeft() + " s): turn left/right, then tilt up/down", w / 2, h * 0.3f, 0xFFFF8A80);
+		}
 		if (dev.wynnmobile.gyro.GyroAim.isCalibrating()) {
 			Draw.label(g, "Hold the phone still: calibrating gyro", w / 2, h * 0.3f, 0xFFFFD54F);
 		}

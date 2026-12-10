@@ -77,7 +77,11 @@ public final class GyroAim {
 		if (state != State.RUNNING) return null;
 		int n = NativeGyro.read0(values, times, MAX);
 		countRate(n);
-		for (int i = 0; i < n; i++) feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
+		for (int i = 0; i < n; i++) {
+			if (recording) rec.append("e,").append(times[i]).append(',').append((int) values[i * 4]).append(',')
+				.append(values[i * 4 + 1]).append(',').append(values[i * 4 + 2]).append(',').append(values[i * 4 + 3]).append('\n');
+			feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
+		}
 		WMConfig cfg = WMConfig.get();
 		// Rotation path: pending is in Amethyst's units at vanilla's default mouse sensitivity. Amethyst's
 		// gyro moves the mouse, so it also scales with the game's Mouse Sensitivity; do the same.
@@ -86,8 +90,56 @@ public final class GyroAim {
 		float yaw = Math.max(-lim, Math.min(lim, pendingYaw)), pitch = Math.max(-lim, Math.min(lim, pendingPitch));
 		float[] out = {yaw * s * (cfg.gyroInvertX ? -1 : 1), pitch * s * (cfg.gyroInvertY ? -1 : 1)};
 		pendingYaw = pendingPitch = 0;
+		if (recording) {
+			rec.append("p,").append(System.nanoTime()).append(',').append(n).append(',').append(out[0]).append(',').append(out[1])
+				.append(',').append(s).append('\n');
+			if (System.currentTimeMillis() >= recordUntil) finishRecording();
+		}
 		return out;
 	}
+
+	// ---- "Record gyro test": raw events and per-frame output to a CSV, for debugging real phones ----
+	private static boolean recording;
+	private static long recordUntil;
+	private static final StringBuilder rec = new StringBuilder();
+	/** Where the last recording was saved, or null. */
+	public static String lastRecording;
+
+	public static void startRecording(int seconds) {
+		rec.setLength(0);
+		WMConfig c = WMConfig.get();
+		rec.append("# WynnMobile gyro recording. e,timestampNs,kind,x,y,z  p,frameNs,events,yawOut,pitchOut,scale\n");
+		rec.append("# gyroScale=").append(c.gyroScale).append(" invertX=").append(c.gyroInvertX).append(" invertY=").append(c.gyroInvertY)
+			.append(" onlyWhileAiming=").append(c.gyroOnlyWhileAiming).append(" mouseScale=").append(mouseScale()).append('\n');
+		recordUntil = System.currentTimeMillis() + seconds * 1000L;
+		recording = true;
+	}
+
+	public static boolean isRecording() {
+		return recording;
+	}
+
+	public static int recordingSecondsLeft() {
+		return (int) Math.max(0, (recordUntil - System.currentTimeMillis() + 999) / 1000);
+	}
+
+	private static void finishRecording() {
+		recording = false;
+		try {
+			java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+			java.nio.file.Path f = dir.resolve("wynnmobile-gyro-" + System.currentTimeMillis() / 1000 + ".csv");
+			java.nio.file.Files.writeString(f, rec);
+			lastRecording = f.toString();
+			dev.wynnmobile.WynnMobile.LOGGER.info("Gyro recording saved to {}", f);
+		} catch (Exception e) {
+			lastRecording = "failed: " + e;
+		}
+		rec.setLength(0);
+		if (onRecordingSaved != null) onRecordingSaved.accept(lastRecording);
+	}
+
+	/** Set by the HUD to tell the player where the file went (keeps this class free of game classes). */
+	public static java.util.function.Consumer<String> onRecordingSaved;
 
 	// ---- filtering. All rates in rad/s, device axes. ----
 	/** Below this (after bias removal) the gyro is ignored: hand tremor and sensor noise. */

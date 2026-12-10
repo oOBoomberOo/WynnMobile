@@ -155,3 +155,7 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 
 - Gyro speed is now `gyroScale`, relative to Amethyst (1.0 = identical) and multiplied by vanilla's mouse factor ((0.6 s + 0.2)^3 x 8) for the player's Mouse Sensitivity, because Amethyst's gyro moves the mouse. The old `gyroSpeed` key is ignored, so everyone starts at 100%.
 - Sensor registered like Java's `registerListener`: `ASensorEventQueue_registerSensor` (weak symbol, API 26+) at 16 ms with no batching, falling back to enable + setEventRate.
+
+## Added in 0.3.8
+
+- **Record gyro test** (Aim & Gyro). Writes 10 s of raw sensor events (`e,timestampNs,kind,x,y,z`) and per-frame output (`p,frameNs,events,yawOut,pitchOut,scale`) to `wynnmobile-gyro-<time>.csv` in the game folder. `tools/testing/GyroReplay.java` replays such a file through `GyroAim` and prints a timeline, so real-phone problems can be reproduced in the cloud.
