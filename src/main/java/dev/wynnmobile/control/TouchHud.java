@@ -63,11 +63,7 @@ public final class TouchHud {
 		boolean tap(float x, float y);
 	}
 
-	public static final List<TapHandler> tapHandlers = new ArrayList<>();
-
-	static {
-		tapHandlers.add(dev.wynnmobile.wynn.DialogueTap::tap);
-	}
+	public static final List<TapHandler> tapHandlers = new ArrayList<>(List.of(dev.wynnmobile.wynn.DialogueTap::tap, dev.wynnmobile.gui.wynntils.WynntilsHud::tap));
 
 	/**
 	 * Raw touches while a menu (screen) is open, in GUI pixels. The launcher also turns each touch
@@ -354,11 +350,12 @@ public final class TouchHud {
 		if (proxy != null) {
 			TouchEvent e;
 			while ((e = proxy.events().poll()) != null) {
-				if (inScreen) {
-					for (ScreenTouchListener l : screenTouchListeners) l.touch(e, e.x() * w, e.y() * h);
+				if (!inGame) {
+					if (inScreen) for (ScreenTouchListener l : screenTouchListeners) l.touch(e, e.x() * w, e.y() * h);
+					// Menus get their fingers too (Wynntils maps pinch to zoom).
+					dev.wynnmobile.gui.wynntils.WynntilsTouch.proxyEvent(e, w, h);
 					continue;
 				}
-				if (!inGame) continue;
 				switch (e.type()) {
 					case DOWN_OR_MOVE -> {
 						// Two-finger scroll in the world only where Wynncraft uses the wheel: character creation.
@@ -506,7 +503,9 @@ public final class TouchHud {
 		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 		switch (e.type()) {
 			case DOWN_OR_MOVE -> TwoFingerScroll.move(e.id(), x, y, w, h,
-				(fx, fy) -> dev.wynnmobile.MC.screen() != null && !dev.wynnmobile.gui.InventoryTouch.widgetAt(dev.wynnmobile.MC.screen(), fx, fy),
+				// Not on widgets, and not on Wynntils' screens, which have their own drag and pinch gestures.
+				(fx, fy) -> dev.wynnmobile.MC.screen() != null && !dev.wynnmobile.gui.wynntils.WynntilsTouch.handles(dev.wynnmobile.MC.screen())
+					&& !dev.wynnmobile.gui.InventoryTouch.widgetAt(dev.wynnmobile.MC.screen(), fx, fy),
 				dev.wynnmobile.gui.InventoryTouch::cancelGesture);
 			case UP -> TwoFingerScroll.up(e.id());
 			case CLEAR -> TwoFingerScroll.clear();

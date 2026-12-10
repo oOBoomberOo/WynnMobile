@@ -13,6 +13,7 @@ public final class GuiHelpers {
 
 	public static void register() {
 		InventoryTouch.register();
+		dev.wynnmobile.gui.wynntils.WynntilsTouch.register();
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!WynnMobile.isActive()) return;
 			if (needsKeyboard(screen) && WynnMobile.proxy() != null) {
