@@ -103,6 +103,7 @@ public final class WynntilsTouch {
 	private static void reset() {
 		state = State.IDLE;
 		pressPending = false;
+		mouseDown = false;
 		sheet = null;
 		tapWaiting = false;
 		zoomAnim = null;
@@ -134,16 +135,25 @@ public final class WynntilsTouch {
 			// The launcher's press can arrive before its cursor move, with the cursor still where the
 			// last touch ended: the spot is read on the next frame, from the finger itself.
 			pressPending = true;
+			mouseDown = true;
 		} else if (action == 0) {
 			resolvePress(s);
 			double[] p = fingerPos();
 			release(s, p[0], p[1]);
+			mouseDown = false;
+			mouseUpAt = System.nanoTime();
+			// One finger lifted with nothing else down: no finger can be left. A lost "up" from the
+			// launcher must not leave a ghost finger that turns every later touch into a pinch.
+			if (state != State.PINCH && fingers.size() <= 1) fingers.clear();
 		}
 		return true;
 	}
 
 	/** A press whose position is not known yet (see onButton). */
 	private static boolean pressPending;
+	/** The launcher's button is down (a touch is on the screen), and when it last went up (nanoTime). */
+	private static boolean mouseDown;
+	private static long mouseUpAt;
 
 	private static void resolvePress(Screen s) {
 		if (!pressPending) return;
@@ -178,7 +188,10 @@ public final class WynntilsTouch {
 		switch (e.type()) {
 			case DOWN_OR_MOVE -> {
 				boolean added = !fingers.containsKey(e.id());
-				fingers.put(e.id(), new double[] {e.x() * w, e.y() * h});
+				// A new finger while no touch is down: fingers not heard from since the last lift are
+				// ghosts (their "up" was lost), not part of this gesture.
+				if (added && !mouseDown) fingers.values().removeIf(f -> f[2] < mouseUpAt);
+				fingers.put(e.id(), new double[] {e.x() * w, e.y() * h, System.nanoTime()});
 				if (added && fingers.size() == 2) startPinch(screen);
 			}
 			case UP -> {
@@ -195,8 +208,10 @@ public final class WynntilsTouch {
 	private static void press(Screen s, double x, double y) {
 		flingVX = flingVY = 0;
 		zoomAnim = null;
-		if (state == State.PINCH || fingers.size() >= 2) {
-			state = State.SWALLOW;
+		// The press is read a frame late, so a second finger may already have started a pinch.
+		if (state == State.PINCH) return;
+		if (fingers.size() >= 2) {
+			startPinch(s);
 			return;
 		}
 		if (sheet != null) {
