@@ -31,6 +31,12 @@ public class WynnMobile implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		WMConfig.load();
+		// Development check: apply every mixin now, so a hook that does not fit this Minecraft version
+		// fails at start-up instead of the first time its class is used.
+		if (System.getProperty("wynnmobile.auditMixins") != null) {
+			org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+			LOGGER.info("WynnMobile mixin audit finished");
+		}
 		LOGGER.info("WynnMobile loaded (android={}, amethyst={}, touch active={})", Platform.isAndroid(), Platform.isAmethyst(), isActive());
 
 		//? if >=1.21.9 {

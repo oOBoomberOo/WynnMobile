@@ -58,11 +58,11 @@ You can move, resize, fade or hide any button. The settings show a preview of ea
 
 You need:
 - **Amethyst Launcher** on Android
-- **Fabric Loader** for Minecraft 1.21.11
-- **[Fabric API](https://modrinth.com/mod/fabric-api)**
+- **Fabric Loader** for any Minecraft version from 1.21.4 to 26.4 (Wynncraft recommends 1.21.11)
+- **[Fabric API](https://modrinth.com/mod/fabric-api)** for the same Minecraft version
 
-1. In Amethyst, create a profile with Fabric Loader for Minecraft 1.21.11.
-2. Put Fabric API and the `wynnmobile-touchcontroller` jar into that profile's `mods` folder. Keep "touchcontroller" in the jar's file name, because Amethyst only turns on multi-touch for mods with that in the name.
+1. In Amethyst, create a profile with Fabric Loader for your Minecraft version.
+2. Put Fabric API and the WynnMobile jar into that profile's `mods` folder. `wynnmobile-touchcontroller-<version>.jar` works on every supported Minecraft version. If you want a smaller file, use the jar for your version instead, such as `wynnmobile-touchcontroller-<version>+mc1.21.11.jar`. Keep "touchcontroller" in the jar's file name, because Amethyst only turns on multi-touch for mods with that in the name.
 3. Optional: hide Amethyst's own buttons. In Amethyst's control editor, delete every button, save the layout and pick it for this profile.
 4. Start the game and join `play.wynncraft.com`.
 
@@ -104,10 +104,10 @@ WynnMobile is not made by or connected to Wynncraft or Mojang.
 You need JDK 25 to run Gradle.
 
 ```sh
-./gradlew build
+./gradlew release
 ```
 
-The jar is written to `build/libs/`. Rebuild the native Android helpers with `src/main/native/build.sh` (needs clang and lld).
+This builds every Minecraft version. The jar for all versions is written to `build/release/`, and one jar per version to `build/release/versions/`. To work on one version, switch to it with `./gradlew "Set active project to 26.4"` and run `./gradlew build`. Rebuild the native Android helpers with `src/main/native/build.sh` (needs clang and lld).
 
 ## License
 

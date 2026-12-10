@@ -22,9 +22,25 @@ public abstract class CameraMixin {
 	@Shadow protected abstract void move(float forward, float up, float right);
 	@Shadow protected abstract float getMaxZoom(float distance);
 
+	//? if >=26.1 {
+	/*@Shadow private boolean detached;
+	@Shadow private Entity entity;
+
+	// 26.1+: the camera follows its entity in alignWithEntity (third-person distance included).
+	@Inject(method = "alignWithEntity", at = @At("TAIL"))
+	private void wynnmobile$actionCamera(float partial, CallbackInfo ci) {
+		boolean mirrored = net.minecraft.client.Minecraft.getInstance().options.getCameraType().isMirrored();
+		wynnmobile$place(this.entity, this.detached, mirrored, partial);
+	}
+	*///?} else {
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void wynnmobile$actionCamera(Level level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
-		if (!detached || mirrored || !ActionCamera.isActive()) return;
+		wynnmobile$place(entity, detached, mirrored, partial);
+	}
+	//?}
+
+	private void wynnmobile$place(Entity entity, boolean detached, boolean mirrored, float partial) {
+		if (entity == null || !detached || mirrored || !ActionCamera.isActive()) return;
 		this.setRotation(ActionCamera.camYaw, ActionCamera.camPitch);
 		this.setPosition(
 			Mth.lerp(partial, entity.xo, entity.getX()),

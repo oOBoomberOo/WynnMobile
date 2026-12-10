@@ -26,6 +26,14 @@ val deps = when (mc) {
 }
 val javaVersion = if (at(">=26.1")) 25 else 21
 
+// Versions whose builds come out identical share one jar. This is the Minecraft range each jar declares.
+val mcRange = when (mc) {
+	"1.21.6", "1.21.7", "1.21.8" -> ">=1.21.6 <=1.21.8"
+	"1.21.9", "1.21.10" -> ">=1.21.9 <=1.21.10"
+	"26.1", "26.1.1", "26.1.2" -> ">=26.1 <=26.1.2"
+	else -> mc
+}
+
 version = "${property("mod_version")}+$mc"
 group = "dev.wynnmobile"
 // The name must contain "touchcontroller": Amethyst then opens its multi-touch channel automatically.
@@ -45,11 +53,14 @@ dependencies {
 }
 
 loom {
-	runConfigs.all { runDir = "../../run" }
+	runConfigs.all {
+		runDir = "../../run/$mc"
+		vmArg("-Dwynnmobile.auditMixins=true")
+	}
 }
 
 tasks.processResources {
-	val props = mapOf("version" to project.version, "minecraft" to mc, "java" to javaVersion)
+	val props = mapOf("version" to project.version, "minecraft" to mcRange, "java" to javaVersion)
 	inputs.properties(props)
 	filesMatching("fabric.mod.json") { expand(props) }
 	filesMatching("wynnmobile.mixins.json") { expand(props) }
@@ -63,3 +74,24 @@ java {
 }
 
 tasks.jar { from(rootProject.file("LICENSE")) }
+
+// Production-style test runs (real launcher setup, not the development one):
+//   ./gradlew release :<mc>:prodServer      a Fabric server for this version (run/prod-server-<mc>)
+//   ./gradlew :<mc>:prodClient -PprodArgs="--quickPlayMultiplayer localhost"
+// The client loads the all-versions jar from build/release plus Fabric API, as a player would.
+val prodFabricApi = configurations.detachedConfiguration(dependencies.create("net.fabricmc.fabric-api:fabric-api:${deps.fabricApi}"))
+	.apply { isTransitive = false }
+
+tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("prodClient") {
+	mods.from(rootProject.layout.buildDirectory.file("release/wynnmobile-touchcontroller-${project.property("mod_version")}.jar"))
+	mods.from(prodFabricApi)
+	runDir.set(rootProject.file("run/prod-$mc"))
+	jvmArgs.add("-Dwynnmobile.auditMixins=true")
+	providers.gradleProperty("prodArgs").orNull?.let { programArgs.addAll(it.split(" ")) }
+}
+
+tasks.register<net.fabricmc.loom.task.prod.ServerProductionRunTask>("prodServer") {
+	mods.from(prodFabricApi)
+	runDir.set(rootProject.file("run/prod-server-$mc"))
+	programArgs.add("nogui")
+}

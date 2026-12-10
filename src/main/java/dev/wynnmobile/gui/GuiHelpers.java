@@ -45,9 +45,15 @@ public final class GuiHelpers {
 				*///?}
 					if (!dropMode) return true;
 					ContainerScreenInvoker inv = (ContainerScreenInvoker) s;
+					//? if >=26.4 {
+					/*var widget = inv.wynnmobile$getHoveredSlotWidget();
+					if (widget == null || !widget.slot().hasItem()) return true;
+					widget.clickSlot(ClickType.THROW);
+					*///?} else {
 					Slot slot = inv.wynnmobile$getHoveredSlot(mx, my);
 					if (slot == null || !slot.hasItem()) return true;
 					inv.wynnmobile$slotClicked(slot, slot.index, 0, ClickType.THROW);
+					//?}
 					return false;
 				});
 			}

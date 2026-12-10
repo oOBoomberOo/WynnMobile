@@ -25,7 +25,11 @@ public final class Projection {
 		up.set(u);
 		right.set(l).negate();
 		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		//? if >=26.1 {
+		/*float fov = cam.getFov();
+		*///?} else {
 		float fov = ((GameRendererInvoker) mc.gameRenderer).wynnmobile$getFov(cam, partial, true);
+		//?}
 		tanHalf = (float) Math.tan(Math.toRadians(fov) / 2);
 		w = mc.getWindow().getGuiScaledWidth();
 		h = mc.getWindow().getGuiScaledHeight();
