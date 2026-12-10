@@ -93,10 +93,12 @@ Without the socket, `MouseHandlerMixin` turns the emulated mouse into one pointe
 | `CameraMixin` | Places the Action camera, using vanilla's wall check. |
 | `ClientPacketListenerMixin` | Counts server-forced moves and rotations to detect cutscenes. |
 | `KeyboardInputMixin` | Feeds joystick, jump, sneak and sprint into movement. |
-| `MouseHandlerMixin` | Keeps the cursor free, blocks emulated in-game clicks, runs the fallback, adds sticky Shift in menus, drives `TouchHud.frame()`. |
+| `MouseHandlerMixin` | Keeps the cursor free, blocks emulated in-game clicks, runs the fallback, drives `TouchHud.frame()`. |
 | `MinecraftInvoker` | Calls `startAttack` and `startUseItem`. |
 | `KeyMappingAccessor` | Queues key taps (inventory, chat, F, F5). |
-| `ContainerScreenInvoker` | Finds the tapped slot for Drop mode. |
+| `ContainerScreenInvoker` | Finds the touched slot, sends Drop clicks, reads tooltip lines and the menu position. |
+| `ContainerTooltipMixin` | Swaps the menu tooltip for the inspect panel while an item is held or pinned. |
+| `GuiGraphicsAccessor` | Sets the deferred tooltip so the inspect panel draws on top, scaled and in columns. |
 | `GameRendererInvoker` | Reads the FOV to turn screen taps into world directions. |
 
 ## MVP scope
@@ -161,3 +163,13 @@ Version 0.1 has the controls, combat buttons, Action camera, menu helpers, setti
 - **Record gyro test** (Aim & Gyro). Writes 10 s of raw sensor events (`e,timestampNs,kind,x,y,z`) and per-frame output (`p,frameNs,events,yawOut,pitchOut,scale`) to `wynnmobile-gyro-<time>.csv` in the game folder. `tools/testing/GyroReplay.java` replays such a file through `GyroAim` and prints a timeline, so real-phone problems can be reproduced in the cloud.
 - **0.3.9: the sensor queue is drained every frame.** `ASensorEventQueue_getEvents` returns one event per call on real phones (one packet off the sensor socket). The helper stopped after a short read, so it took one reading per frame: at 30 fps half the 60/s readings piled up, the camera lagged seconds behind and Android dropped readings (a 5.8 s hole in a user recording). It now calls until the queue is empty, sends all four rotation vector values (w no longer rebuilt), skips readings more than 200 ms old (age = clock offset minus the smallest offset seen, so the boot-time sensor clock needs no conversion) and restarts the matrix after a gap. The desktop fake libandroid returns one event per call like a phone; `tools/testing/DrainTest.java` checks lag stays under one frame.
 - **0.4.0: gyro in Action camera** (`ActionCamera.gyroTurn`). The same readings turn the character (yaw and pitch) instead of the camera, which keeps its fixed angle. A gyro turn cancels a tap turn, adjusts the attack-pad aim direction while dragging, and is held for 0.7 s while running, like a tap.
+
+## Inventory touch (0.5.1)
+- Amethyst sends every touch as a left click, so `InventoryTouch` holds back every left click in an `AbstractContainerScreen` (widgets get theirs first) and decides the gesture, then sends only the clicks it stands for. Scheme chosen by the user:
+  - Tap item: select (no click). The tooltip of the selected item is the only one drawn, beside the menu on the side away from it; tall tooltips flow into up to 3 columns before scaling (min 40%).
+  - Tap on the tooltip: SWAP with button 40 on the slot, exactly what pressing F does; Wynncraft uses it to page stats / lore / powders.
+  - Selected, then tap: waits 280 ms for a second tap. Second tap anywhere = Shift right-click on the selected item. Otherwise: empty slot or same item = move (pick, place, put back leftovers); different item = select it instead; same item, empty space or outside = close.
+  - Double tap an item (second tap within 280 ms of selecting it) = Shift-click.
+  - Hold (`inventoryHoldMs`, 0.35 s) = pick up. Holding an item: tap item = right-click onto it, tap empty = place, hold empty = place one, tap outside = drop (vanilla click outside).
+  - Drag = pick up and place where the finger lifts; on another item it swaps (the displaced item goes back to the first slot); outside the menu it drops. Dragging a held stack spreads it (vanilla drag).
+- The old Shift/Drop buttons are gone; a small X closes the menu and one faint line at the bottom names what the next gestures do.

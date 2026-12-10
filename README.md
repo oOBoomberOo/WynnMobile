@@ -44,10 +44,15 @@ When an NPC is talking, a **Next** button continues the dialogue.
 
 ### Use items and menus
 - A **Use** button appears when you look at an NPC, a mob or a chest, or when you hold a scroll, a potion, food or another usable item.
-- In inventories, chests and shops you get **Shift**, **Drop** and **Close** buttons.
+- Inventories, chests and shops use touch gestures:
+  - **Tap** an item to select it and read its tooltip (shown beside the menu, in columns if it is long). Tap the tooltip to press **F** (Wynncraft's stats / lore / powders pages). Tap the item again or empty space to close it.
+  - With an item selected, **tap an empty slot** to move it there.
+  - **Double tap** an item to Shift-click it. With an item selected, **double tap anywhere** to Shift right-click it.
+  - **Hold** an item to pick it up. While holding one, **tap another item** to right-click onto it (powders, pouches), tap an empty slot to place it, **hold** an empty slot to place one, or tap outside the menu to drop it.
+  - **Drag** an item onto another slot to move or swap it; drag a held stack across slots to split it evenly.
 - Chat, signs and anvils open the Android keyboard.
 
-<img src="docs/media/feature-menu-helpers.jpg" width="640" alt="Shift, Drop and Close in a menu">
+<img src="docs/media/feature-menu-helpers.jpg" width="640" alt="Inventory gestures">
 
 ### Make it yours
 You can move, resize, fade or hide any button. The settings show a preview of each camera mode and of your button layout.

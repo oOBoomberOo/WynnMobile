@@ -1,0 +1,549 @@
+package dev.wynnmobile.gui;
+
+import dev.wynnmobile.Actions;
+import dev.wynnmobile.WynnMobile;
+import dev.wynnmobile.config.WMConfig;
+import dev.wynnmobile.control.Draw;
+import dev.wynnmobile.mixin.ContainerScreenInvoker;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Vector2i;
+
+/**
+ * Gesture controls for every inventory, chest and shop menu (the player's own scheme):
+ *
+ * <ul>
+ *   <li>Tap an item: select it (its tooltip shows away from the finger). Nothing is clicked.</li>
+ *   <li>Tap a selected item's stack again quickly (double tap): Shift-click it.</li>
+ *   <li>With an item selected, tap an empty slot or the same kind of item: move it there.
+ *       Tap a different item: select that one instead.</li>
+ *   <li>With an item selected, double tap anywhere: Shift right-click the selected item.</li>
+ *   <li>Hold an item: pick it up. While holding one, tap an item to right-click onto it (powders),
+ *       tap an empty slot to place it, hold an empty slot to place one, tap outside to drop it.</li>
+ *   <li>Drag an item: move it (swaps with what is there). Drag a held stack across slots to split it.</li>
+ * </ul>
+ *
+ * The launcher sends every touch as a left click, so we hold every touch back until we know
+ * which gesture it is, then send only the container clicks it stands for (straight to the menu,
+ * the same packets a mouse click makes). Nothing repeats or runs on its own. The code avoids the
+ * screen's own mouse handling, which differs a lot between Minecraft versions (26.4 rebuilt it).
+ */
+public final class InventoryTouch {
+	private static final double SLOP = 5;
+	private static final long DOUBLE_MS = 280;
+
+	// Container click kinds (renamed ContainerInput in 26.1).
+	//? if >=26.1 {
+	/*private static final net.minecraft.world.inventory.ContainerInput PICKUP = net.minecraft.world.inventory.ContainerInput.PICKUP,
+		QUICK_MOVE = net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, SWAP = net.minecraft.world.inventory.ContainerInput.SWAP,
+		QUICK_CRAFT = net.minecraft.world.inventory.ContainerInput.QUICK_CRAFT;
+	*///?} else {
+	private static final ClickType PICKUP = ClickType.PICKUP, QUICK_MOVE = ClickType.QUICK_MOVE, SWAP = ClickType.SWAP, QUICK_CRAFT = ClickType.QUICK_CRAFT;
+	//?}
+
+	private enum State { IDLE, PENDING, DRAG_ITEM, DRAG_SPREAD, SWALLOW }
+
+	private static State state = State.IDLE;
+	private static double downX, downY, fingerX, fingerY;
+	private static long downAt;
+	private static Slot downSlot;
+	/** Slots a held stack is being spread over (vanilla drag split). */
+	private static final Set<Slot> spread = new LinkedHashSet<>();
+	/** The selected item, and when it was selected (a quick second tap on it is a double tap). */
+	private static Slot selected;
+	private static long selectedAt;
+	/** A tap made while an item is selected waits briefly in case it is the first of a double tap. */
+	private static boolean tapWaiting;
+	private static Slot waitSlot;
+	private static long waitAt;
+	private static float[] panel;
+
+	private InventoryTouch() {}
+
+	public static void register() {
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (!(screen instanceof AbstractContainerScreen<?> acs) || !WynnMobile.isActive()) return;
+			reset();
+			Screens.getButtons(screen).add(Button.builder(Component.literal("\u2715"), b -> screen.onClose()).bounds(width - 22, 4, 18, 18).build());
+			//? if >=1.21.9 {
+			ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> e.button() != 0 || onPress(acs, e.x(), e.y()));
+			ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> e.button() != 0 || onRelease(acs));
+			//?} else {
+			/*ScreenMouseEvents.allowMouseClick(screen).register((s, x, y, button) -> button != 0 || onPress(acs, x, y));
+			ScreenMouseEvents.allowMouseRelease(screen).register((s, x, y, button) -> button != 0 || onRelease(acs));
+			*///?}
+			//? if >=26.4 {
+			/*ScreenEvents.afterExtract(screen).register((s, g) -> afterRender(g, acs));
+			*///?} else if >=26.1 {
+			/*ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> afterRender(g, acs));
+			*///?} else {
+			ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> afterRender(g, acs));
+			//?}
+			ScreenEvents.remove(screen).register(s -> reset());
+		});
+	}
+
+	private static void reset() {
+		state = State.IDLE;
+		downSlot = null;
+		spread.clear();
+		tapWaiting = false;
+		deselect();
+	}
+
+	private static void deselect() {
+		selected = null;
+		panel = null;
+	}
+
+	/** Called by the tooltip mixins: hide the hover tooltip whenever touch controls run. */
+	public static boolean hideVanillaTooltip() {
+		return WynnMobile.isActive() && dev.wynnmobile.MC.screen() instanceof AbstractContainerScreen<?>;
+	}
+
+	private static ContainerScreenInvoker inv(AbstractContainerScreen<?> s) {
+		return (ContainerScreenInvoker) s;
+	}
+
+	private static boolean carrying(AbstractContainerScreen<?> s) {
+		return !s.getMenu().getCarried().isEmpty();
+	}
+
+	private static boolean outsideMenu(AbstractContainerScreen<?> s, double x, double y) {
+		ContainerScreenInvoker i = inv(s);
+		return x < i.wynnmobile$leftPos() || y < i.wynnmobile$topPos()
+			|| x >= i.wynnmobile$leftPos() + i.wynnmobile$imageWidth() || y >= i.wynnmobile$topPos() + i.wynnmobile$imageHeight();
+	}
+
+	/** The slot under a point, found the same way on every version. */
+	private static Slot slotAt(AbstractContainerScreen<?> s, double x, double y) {
+		ContainerScreenInvoker i = inv(s);
+		double rx = x - i.wynnmobile$leftPos(), ry = y - i.wynnmobile$topPos();
+		for (Slot slot : s.getMenu().slots) {
+			if (slot.isActive() && rx >= slot.x - 1 && rx < slot.x + 17 && ry >= slot.y - 1 && ry < slot.y + 17) return slot;
+		}
+		return null;
+	}
+
+	/** A child widget (our close button, the recipe book...) under the point; slots don't count. */
+	private static boolean widgetAt(Screen s, double x, double y) {
+		var child = s.getChildAt(x, y);
+		//? if >=26.4 {
+		/*if (child.isPresent() && child.get() instanceof net.minecraft.client.gui.components.inventory.SlotGroup) return false;
+		*///?}
+		return child.isPresent();
+	}
+
+	private static double mouseX() {
+		var mc = Minecraft.getInstance();
+		//? if >=26.4 {
+		/*return mc.mouseHandler.getScaledXPos(mc.getWindow());
+		*///?} else {
+		return mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+		//?}
+	}
+
+	private static double mouseY() {
+		var mc = Minecraft.getInstance();
+		//? if >=26.4 {
+		/*return mc.mouseHandler.getScaledYPos(mc.getWindow());
+		*///?} else {
+		return mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+		//?}
+	}
+
+	// ---- Input ---------------------------------------------------------------------------
+
+	private static boolean onPress(AbstractContainerScreen<?> s, double x, double y) {
+		fingerX = x;
+		fingerY = y;
+		if (tapWaiting && System.currentTimeMillis() - waitAt < DOUBLE_MS) {
+			// Second tap of a double tap while an item is selected: Shift right-click it.
+			tapWaiting = false;
+			Slot sel = selected;
+			deselect();
+			if (sel != null && sel.hasItem()) click(s, sel, 1, QUICK_MOVE);
+			state = State.SWALLOW;
+			return false;
+		}
+		state = State.IDLE;
+		if (widgetAt(s, x, y)) return true;
+		if (selected != null && selected.hasItem() && onPanel(x, y)) {
+			// Tapping the tooltip presses F (swap-hand key) on the item, which Wynncraft uses to
+			// flip the tooltip between stats, lore and powders.
+			click(s, selected, 40, SWAP);
+			state = State.SWALLOW;
+			return false;
+		}
+		state = State.PENDING;
+		downX = x;
+		downY = y;
+		downAt = System.currentTimeMillis();
+		downSlot = slotAt(s, x, y);
+		return false;
+	}
+
+	/** Called every frame: the finger position comes from the cursor (no drag events on older versions). */
+	private static void track(AbstractContainerScreen<?> s) {
+		long now = System.currentTimeMillis();
+		if (state == State.IDLE || state == State.SWALLOW) {
+			if (tapWaiting && now - waitAt >= DOUBLE_MS) resolveWaitingTap(s);
+			return;
+		}
+		fingerX = mouseX();
+		fingerY = mouseY();
+		Slot here = slotAt(s, fingerX, fingerY);
+		switch (state) {
+			case PENDING -> {
+				if (here != downSlot || Math.hypot(fingerX - downX, fingerY - downY) > SLOP) {
+					if (carrying(s)) {
+						state = State.DRAG_SPREAD;
+						spread.clear();
+					} else if (downSlot != null && downSlot.hasItem()) {
+						// Pick the item up now; it follows the finger and lands where it lifts.
+						deselect();
+						click(s, downSlot, 0, PICKUP);
+						state = State.DRAG_ITEM;
+					} else {
+						state = State.SWALLOW;
+					}
+				} else if (now - downAt >= holdMs()) {
+					hold(s);
+				}
+			}
+			case DRAG_SPREAD -> {
+				ItemStack carried = s.getMenu().getCarried();
+				if (here != null && !carried.isEmpty() && carried.getCount() > spread.size()
+					&& AbstractContainerMenu.canItemQuickReplace(here, carried, true) && here.mayPlace(carried) && s.getMenu().canDragTo(here)) {
+					spread.add(here);
+				}
+			}
+			default -> {}
+		}
+	}
+
+	private static boolean onRelease(AbstractContainerScreen<?> s) {
+		double x = mouseX(), y = mouseY();
+		switch (state) {
+			case PENDING -> {
+				state = State.IDLE;
+				tap(s);
+			}
+			case DRAG_ITEM -> {
+				state = State.IDLE;
+				if (!carrying(s)) return false;
+				Slot target = slotAt(s, x, y), from = downSlot;
+				if (target != null) {
+					click(s, target, 0, PICKUP);
+					// Landed on a different item: that one is now held, so it goes where the first came from.
+					if (carrying(s) && from != null && !from.hasItem() && target != from) click(s, from, 0, PICKUP);
+				} else if (outsideMenu(s, x, y)) {
+					click(s, null, 0, PICKUP); // outside the menu: drop it
+				}
+			}
+			case DRAG_SPREAD -> {
+				state = State.IDLE;
+				if (spread.isEmpty()) return false;
+				// The same three-step drag click vanilla sends when you drag a held stack over slots.
+				click(s, null, AbstractContainerMenu.getQuickcraftMask(0, 0), QUICK_CRAFT);
+				for (Slot slot : spread) click(s, slot, AbstractContainerMenu.getQuickcraftMask(1, 0), QUICK_CRAFT);
+				click(s, null, AbstractContainerMenu.getQuickcraftMask(2, 0), QUICK_CRAFT);
+				spread.clear();
+			}
+			case SWALLOW -> state = State.IDLE;
+			default -> {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A short touch that did not move. */
+	private static void tap(AbstractContainerScreen<?> s) {
+		long now = System.currentTimeMillis();
+		Slot slot = downSlot;
+		if (carrying(s)) {
+			// Holding an item: right-click it onto another item (powders, pouches),
+			// otherwise place it (or drop it, outside the menu).
+			deselect();
+			if (slot != null && slot.hasItem()) click(s, slot, 1, PICKUP);
+			else if (slot != null) click(s, slot, 0, PICKUP);
+			else if (outsideMenu(s, downX, downY)) click(s, null, 0, PICKUP);
+			return;
+		}
+		if (selected == null) {
+			if (slot != null && slot.hasItem()) select(slot, now);
+			return;
+		}
+		if (slot == selected && now - selectedAt < DOUBLE_MS) {
+			// Double tap on an item: Shift-click it.
+			deselect();
+			click(s, slot, 0, QUICK_MOVE);
+			return;
+		}
+		// Wait a moment: this may be the first tap of "double tap anywhere".
+		tapWaiting = true;
+		waitSlot = slot;
+		waitAt = now;
+	}
+
+	/** A single tap made while an item was selected, once it is clearly not a double tap. */
+	private static void resolveWaitingTap(AbstractContainerScreen<?> s) {
+		tapWaiting = false;
+		Slot sel = selected, slot = waitSlot;
+		// Tapping the selected item again, an empty spot or outside the menu just closes the tooltip.
+		if (sel == null || !sel.hasItem() || slot == null || slot == sel) {
+			deselect();
+			return;
+		}
+		if (slot.hasItem() && !ItemStack.isSameItemSameComponents(slot.getItem(), sel.getItem())) {
+			select(slot, System.currentTimeMillis());
+			return;
+		}
+		// Move the selected stack to the tapped slot (empty, or the same item to stack onto).
+		deselect();
+		click(s, sel, 0, PICKUP);
+		click(s, slot, 0, PICKUP);
+		if (carrying(s) && !sel.hasItem()) click(s, sel, 0, PICKUP); // whatever did not fit goes back
+	}
+
+	private static boolean onPanel(double x, double y) {
+		return panel != null && x >= panel[0] && x < panel[2] && y >= panel[1] && y < panel[3];
+	}
+
+	private static void select(Slot slot, long now) {
+		selected = slot;
+		selectedAt = now;
+	}
+
+	/** Holding still long enough: pick the item up, or (while holding one) place one item. */
+	private static void hold(AbstractContainerScreen<?> s) {
+		deselect();
+		state = State.SWALLOW;
+		Slot slot = downSlot;
+		if (slot == null) return;
+		if (carrying(s)) click(s, slot, 1, PICKUP);
+		else if (slot.hasItem()) click(s, slot, 0, PICKUP);
+		else return;
+		Actions.haptic();
+	}
+
+	/** One container click, as the screen itself would send it for a mouse click (slot null = outside). */
+	private static void click(AbstractContainerScreen<?> s, Slot slot, int button, ClickType type) {
+		int index = slot == null ? -999 : slot.index;
+		//? if >=26.4 {
+		/*net.minecraft.client.gui.components.inventory.SlotWidget widget = null;
+		if (slot != null) {
+			for (var group : inv(s).wynnmobile$slotGroups()) for (var w : group.children()) if (w.slot() == slot) widget = w;
+		}
+		inv(s).wynnmobile$slotClicked(widget, index, button, type);
+		*///?} else {
+		inv(s).wynnmobile$slotClicked(slot, index, button, type);
+		//?}
+	}
+
+	private static int holdMs() {
+		return WMConfig.get().inventoryHoldMs;
+	}
+
+	// ---- Drawing -------------------------------------------------------------------------
+
+	private static void afterRender(GuiGraphics g, AbstractContainerScreen<?> s) {
+		track(s);
+		if (selected != null && !selected.hasItem()) deselect();
+		long now = System.currentTimeMillis();
+		ContainerScreenInvoker inv = inv(s);
+		int lx = inv.wynnmobile$leftPos(), ty = inv.wynnmobile$topPos();
+		Font font = Minecraft.getInstance().font;
+		if (state == State.PENDING && downSlot != null && (downSlot.hasItem() || carrying(s))) {
+			// A ring that grows while the finger is held, so the hold is discoverable.
+			float t = Math.min(1f, (now - downAt) / (float) holdMs());
+			if (t > 0.3f) {
+				float a = (t - 0.3f) / 0.7f;
+				Draw.ring(g, lx + downSlot.x + 8, ty + downSlot.y + 8, 8 + 6 * a, Draw.alpha(0xFFFFFF, 0.25f + 0.5f * a));
+			}
+		}
+		for (Slot slot : spread) g.fill(lx + slot.x, ty + slot.y, lx + slot.x + 16, ty + slot.y + 16, 0x60FFFFFF);
+		if (selected != null) {
+			int x = lx + selected.x - 2, y = ty + selected.y - 2;
+			Draw.outline(g, x, y, 20, 20, 0xFF6FA8FF);
+			Draw.outline(g, x + 1, y + 1, 18, 18, 0x806FA8FF);
+		}
+		if (state == State.DRAG_ITEM && carrying(s) && outsideMenu(s, fingerX, fingerY)) {
+			// Dragging an item off the menu: show that lifting here drops it.
+			String t = "Drop";
+			int w = font.width(t) + 8, x = (int) fingerX - w / 2, y = (int) fingerY - 28;
+			g.fill(x, y, x + w, y + 13, 0xE0401818);
+			g.fill(x, y + 11, x + w, y + 13, 0xFFFF6B6B);
+			g.drawString(font, t, x + 4, y + 2, 0xFFFFFFFF, true);
+		}
+		drawHint(g, s, font);
+		drawTooltip(g, s, font);
+	}
+
+	/** One faint line in the bottom-left corner naming what the next gestures do. */
+	private static void drawHint(GuiGraphics g, AbstractContainerScreen<?> s, Font font) {
+		String hint = carrying(s) ? "Tap item: right-click onto it   Tap empty: place   Hold empty: place 1   Tap outside: drop"
+			: selected != null ? "Tap empty slot: move here   Tap tooltip: F   Tap item again: close   Double tap anywhere: Shift right-click"
+			: "Tap: select   Double tap: Shift-click   Hold: pick up   Drag: move";
+		float sc = 0.6f;
+		int max = Math.round((s.width - 8) / sc);
+		while (font.width(hint) > max && hint.lastIndexOf("   ") > 0) hint = hint.substring(0, hint.lastIndexOf("   "));
+		Draw.push(g);
+		Draw.translate(g, 4, s.height - 8);
+		Draw.scale(g, sc);
+		g.drawString(font, hint, 0, 0, 0xB0B4BCCB, true);
+		Draw.pop(g);
+	}
+
+	/**
+	 * The selected item's tooltip, beside the menu on the side away from it. Wynncraft tooltips
+	 * can be 40 lines tall, so rather than shrink them until they are unreadable on a phone they
+	 * flow into side-by-side columns. Tapping it presses F.
+	 */
+	private static void drawTooltip(GuiGraphics g, AbstractContainerScreen<?> s, Font font) {
+		Slot slot = selected;
+		if (slot == null || !slot.hasItem()) {
+			panel = null;
+			return;
+		}
+		ContainerScreenInvoker inv = inv(s);
+		float itemX = inv.wynnmobile$leftPos() + slot.x + 8;
+		ItemStack stack = slot.getItem();
+		List<ClientTooltipComponent> parts = new ArrayList<>();
+		for (Component line : Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) parts.add(ClientTooltipComponent.create(line.getVisualOrderText()));
+		Optional<TooltipComponent> image = stack.getTooltipImage();
+		image.ifPresent(t -> parts.add(parts.isEmpty() ? 0 : 1, ClientTooltipComponent.create(t)));
+		if (parts.isEmpty()) return;
+		Identifier style = stack.get(DataComponents.TOOLTIP_STYLE);
+
+		int gw = s.width, gh = s.height;
+		float room = gw - 26; // keep clear of the close button
+		List<List<ClientTooltipComponent>> best = null;
+		int bestW = 0, bestH = 0;
+		float scale = 0;
+		for (int n = 1; n <= 3; n++) {
+			List<List<ClientTooltipComponent>> cols = columns(parts, font, n);
+			int cw = 0, ch = 0;
+			for (List<ClientTooltipComponent> col : cols) {
+				cw = Math.max(cw, width(col, font));
+				ch = Math.max(ch, height(col, font));
+			}
+			int tw = cols.size() * (cw + 10) - 10;
+			float widthShare = n == 1 ? 0.45f : 1f;
+			float sc = Math.min(1f, Math.min((gh - 10f) / (ch + 22f), room * widthShare / (tw + 8f)));
+			if (sc > scale + 0.05f) {
+				scale = sc;
+				best = cols;
+				bestW = cw;
+				bestH = ch;
+			}
+			if (sc >= 1f) break;
+		}
+		scale = Math.max(0.4f, scale);
+		int total = best.size() * (bestW + 10) - 10;
+		float vh = gh / scale;
+		// Beside the menu, on the side away from the item, level with the item when it fits.
+		boolean right = itemX < gw / 2f;
+		int menuL = inv.wynnmobile$leftPos(), menuR = menuL + inv.wynnmobile$imageWidth();
+		float maxX = room / scale - total - 6;
+		int px = Math.max(8, Math.round(right ? Math.min(maxX, (menuR + 8) / scale) : (menuL - 8) / scale - total));
+		float itemY = inv.wynnmobile$topPos() + slot.y + 8;
+		int py = Math.round(Math.max(6, Math.min(vh - bestH - 20, itemY / scale - bestH / 2f)));
+		String fLabel = "Tap: next page (F)";
+		int fw = font.width(fLabel) + 8;
+		int chipX = px + Math.max(0, total - fw + 4), chipY = py + bestH + 6;
+		panel = new float[] {(px - 5) * scale, (py - 5) * scale, Math.max(px + total + 5, chipX + fw) * scale, (chipY + 12) * scale};
+
+		//? if >=1.21.6 {
+		g.nextStratum();
+		//?}
+		Draw.push(g);
+		Draw.scale(g, scale);
+		for (int i = 0; i < best.size(); i++) {
+			final int cx = px + i * (bestW + 10);
+			tooltipAt(g, font, best.get(i), (sw, sh, x, y, tw, th) -> new Vector2i(cx, py), style);
+		}
+		//? if <1.21.6 {
+		/*Draw.translate3(g, 400);
+		*///?}
+		g.fill(chipX, chipY, chipX + fw, chipY + 12, 0xE0181C24);
+		g.fill(chipX, chipY + 11, chipX + fw, chipY + 12, 0xFF6FA8FF);
+		g.drawString(font, fLabel, chipX + 4, chipY + 2, 0xFFD8DEE8, true);
+		Draw.pop(g);
+	}
+
+	private static void tooltipAt(GuiGraphics g, Font font, List<ClientTooltipComponent> lines, ClientTooltipPositioner pos, Identifier style) {
+		//? if >=26.4 {
+		/*g.tooltip(font, lines, 0, 0, pos, style, 0);
+		*///?} else if >=26.3 {
+		/*g.tooltip(font, lines, 0, 0, pos, style, false);
+		*///?} else if >=26.1 {
+		/*g.tooltip(font, lines, 0, 0, pos, style);
+		*///?} else if >=1.21.6 {
+		g.renderTooltip(font, lines, 0, 0, pos, style);
+		//?} else {
+		/*((dev.wynnmobile.mixin.GuiGraphicsAccessor) g).wynnmobile$renderTooltip(font, lines, 0, 0, pos, style);
+		*///?}
+	}
+
+	/** Splits tooltip lines into n columns of roughly equal height, keeping their order. */
+	private static List<List<ClientTooltipComponent>> columns(List<ClientTooltipComponent> parts, Font font, int n) {
+		List<List<ClientTooltipComponent>> out = new ArrayList<>();
+		if (n == 1) {
+			out.add(parts);
+			return out;
+		}
+		int target = (height(parts, font) + n - 1) / n;
+		List<ClientTooltipComponent> cur = new ArrayList<>();
+		int h = 0;
+		for (ClientTooltipComponent c : parts) {
+			int ch = c.getHeight(font);
+			if (!cur.isEmpty() && h + ch > target && out.size() < n - 1) {
+				out.add(cur);
+				cur = new ArrayList<>();
+				h = 0;
+			}
+			cur.add(c);
+			h += ch;
+		}
+		out.add(cur);
+		return out;
+	}
+
+	private static int width(List<ClientTooltipComponent> parts, Font font) {
+		int w = 0;
+		for (ClientTooltipComponent c : parts) w = Math.max(w, c.getWidth(font));
+		return w;
+	}
+
+	/** Same height sum as GuiGraphics.renderTooltip. */
+	private static int height(List<ClientTooltipComponent> parts, Font font) {
+		int h = parts.size() == 1 ? -2 : 0;
+		for (ClientTooltipComponent c : parts) h += c.getHeight(font);
+		return h + (parts.size() > 1 ? 2 : 0);
+	}
+
+}

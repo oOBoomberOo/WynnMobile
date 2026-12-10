@@ -57,6 +57,8 @@ public final class WMConfig {
 	/** The floating joystick only starts inside this bottom-left area (fractions of the screen). */
 	public float joystickZoneWidth = 0.4f;
 	public float joystickZoneHeight = 0.6f;
+	/** How long to hold an item in a menu before its tooltip shows instead of clicking it. */
+	public int inventoryHoldMs = 350;
 	public Map<String, Placement> layout = new LinkedHashMap<>();
 
 	/** Centre (fractions of screen) and size (multiplier) of one control. */
@@ -105,6 +107,8 @@ public final class WMConfig {
 		instance.attackRepeatTicks = Math.max(2, Math.min(20, instance.attackRepeatTicks));
 		instance.leftClickDelayMs = Math.max(50, Math.min(300, instance.leftClickDelayMs));
 		instance.rightClickDelayMs = Math.max(50, Math.min(300, instance.rightClickDelayMs));
+		if (instance.inventoryHoldMs == 0) instance.inventoryHoldMs = 350;
+		instance.inventoryHoldMs = Math.max(200, Math.min(800, instance.inventoryHoldMs));
 	}
 
 	public static void save() {
