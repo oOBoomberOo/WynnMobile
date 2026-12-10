@@ -9,6 +9,6 @@ final class NativeGyro {
 
 	static native void stop0();
 
-	/** Fills values (4 per event: kind 1=gyro 2=accel, x, y, z) and times (ns). Returns count. */
+	/** Fills values (5 per event: kind, then the sensor's data[0..3]) and times (ns); drains the whole queue. Returns count. */
 	static native int read0(float[] values, long[] times, int max);
 }

@@ -114,16 +114,19 @@ JNIEXPORT void JNICALL Java_dev_wynnmobile_gyro_NativeGyro_stop0(JNIEnv *env, jc
 }
 
 /*
- * Copies up to `max` pending events. For event i: values[i*4] = 1 for gyro, 2 for accel, 3 for gravity, 4 or 5 for game rotation vector (quaternion x, y, z; 5 means w < 0);
- * values[i*4+1..3] = x, y, z; times[i] = timestamp in ns. Returns the number copied.
+ * Copies up to `max` pending events. For event i: values[i*5] = 1 for gyro, 2 for accel, 3 for gravity, 4 for game rotation vector;
+ * values[i*5+1..4] = data[0..3] (for the rotation vector: x, y, z, w); times[i] = timestamp in ns. Returns the number copied.
  */
 JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jclass cls, jfloatArray values, jlongArray times, jint max) {
 	(void) cls;
 	if (!queue || !enabled) return 0;
 	ASensorEvent ev[BATCH];
-	float out[BATCH * 4];
+	float out[BATCH * 5];
 	long long ts[BATCH];
 	jint total = 0;
+	/* ASensorEventQueue_getEvents usually returns ONE event per call (one packet off the sensor
+	 * socket), so keep calling until the queue is empty. Stopping early made events pile up
+	 * faster than they were read: the camera lagged seconds behind and the queue overflowed. */
 	while (total < max) {
 		long want = max - total;
 		if (want > BATCH) want = BATCH;
@@ -134,21 +137,19 @@ JNIEXPORT jint JNICALL Java_dev_wynnmobile_gyro_NativeGyro_read0(JNIEnv *env, jc
 			int kind = ev[i].type == TYPE_GYRO ? 1 : ev[i].type == TYPE_ACCEL ? 2 : ev[i].type == TYPE_GRAVITY ? 3
 				: ev[i].type == TYPE_GAME_ROTATION_VECTOR ? 4 : 0;
 			if (!kind) continue;
-			/* The quaternion's w is rebuilt in Java from x, y, z; only its sign is lost, so send it as kind 5. */
-			if (kind == 4 && ev[i].data[3] < 0) kind = 5;
-			out[k * 4] = (float) kind;
-			out[k * 4 + 1] = ev[i].data[0];
-			out[k * 4 + 2] = ev[i].data[1];
-			out[k * 4 + 3] = ev[i].data[2];
+			out[k * 5] = (float) kind;
+			out[k * 5 + 1] = ev[i].data[0];
+			out[k * 5 + 2] = ev[i].data[1];
+			out[k * 5 + 3] = ev[i].data[2];
+			out[k * 5 + 4] = ev[i].data[3]; /* rotation vector: w, sent as-is (Amethyst uses all of event.values) */
 			ts[k] = ev[i].timestamp;
 			k++;
 		}
 		if (k > 0) {
-			(*env)->SetFloatArrayRegion(env, values, total * 4, k * 4, out);
+			(*env)->SetFloatArrayRegion(env, values, total * 5, k * 5, out);
 			(*env)->SetLongArrayRegion(env, times, total, k, (const jlong *) ts);
 			total += k;
 		}
-		if (n < want) break;
 	}
 	return total;
 }

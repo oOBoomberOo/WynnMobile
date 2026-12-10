@@ -13,7 +13,7 @@ import dev.wynnmobile.config.WMConfig;
  */
 public final class GyroAim {
 	private static final int MAX = 256;
-	private static final float[] values = new float[MAX * 4];
+	private static final float[] values = new float[MAX * 5];
 	private static final long[] times = new long[MAX];
 
 	private enum State { UNTRIED, RUNNING, STOPPED, UNAVAILABLE }
@@ -49,6 +49,7 @@ public final class GyroAim {
 				state = State.RUNNING;
 				lastGyroTs = 0;
 				resetRotation(); // no jump from an old orientation
+				minClockOffset = Long.MAX_VALUE;
 				pendingYaw = pendingPitch = 0;
 				WynnMobile.LOGGER.info("Gyro aiming ready");
 			} else {
@@ -77,10 +78,19 @@ public final class GyroAim {
 		if (state != State.RUNNING) return null;
 		int n = NativeGyro.read0(values, times, MAX);
 		countRate(n);
+		int stale = 0;
+		long nowNs = System.nanoTime();
 		for (int i = 0; i < n; i++) {
-			if (recording) rec.append("e,").append(times[i]).append(',').append((int) values[i * 4]).append(',')
-				.append(values[i * 4 + 1]).append(',').append(values[i * 4 + 2]).append(',').append(values[i * 4 + 3]).append('\n');
-			feed((int) values[i * 4], values[i * 4 + 1], values[i * 4 + 2], values[i * 4 + 3], times[i]);
+			int o = i * 5;
+			// Skip a backlog (readings left over from while the game was not polling): playing it back
+			// would turn the camera late and all at once. The sensor clock and System.nanoTime differ by a
+			// fixed offset (Android stamps sensors with boot time), so age = offset - smallest offset seen.
+			long off = nowNs - times[i];
+			if (off < minClockOffset) minClockOffset = off;
+			if (off - minClockOffset > STALE_NS) { stale++; continue; }
+			if (recording) rec.append("e,").append(times[i]).append(',').append((int) values[o]).append(',')
+				.append(values[o + 1]).append(',').append(values[o + 2]).append(',').append(values[o + 3]).append(',').append(values[o + 4]).append('\n');
+			feed((int) values[o], values[o + 1], values[o + 2], values[o + 3], values[o + 4], times[i]);
 		}
 		WMConfig cfg = WMConfig.get();
 		// Rotation path: pending is in Amethyst's units at vanilla's default mouse sensitivity. Amethyst's
@@ -92,7 +102,7 @@ public final class GyroAim {
 		pendingYaw = pendingPitch = 0;
 		if (recording) {
 			rec.append("p,").append(System.nanoTime()).append(',').append(n).append(',').append(out[0]).append(',').append(out[1])
-				.append(',').append(s).append('\n');
+				.append(',').append(s).append(',').append(stale).append('\n');
 			if (System.currentTimeMillis() >= recordUntil) finishRecording();
 		}
 		return out;
@@ -108,9 +118,9 @@ public final class GyroAim {
 	public static void startRecording(int seconds) {
 		rec.setLength(0);
 		WMConfig c = WMConfig.get();
-		rec.append("# WynnMobile gyro recording. e,timestampNs,kind,x,y,z  p,frameNs,events,yawOut,pitchOut,scale\n");
+		rec.append("# WynnMobile gyro recording. e,timestampNs,kind,x,y,z,w  p,frameNs,events,yawOut,pitchOut,scale,skippedStale\n");
 		rec.append("# gyroScale=").append(c.gyroScale).append(" invertX=").append(c.gyroInvertX).append(" invertY=").append(c.gyroInvertY)
-			.append(" onlyWhileAiming=").append(c.gyroOnlyWhileAiming).append(" mouseScale=").append(mouseScale()).append('\n');
+			.append(" onlyWhileAiming=").append(c.gyroOnlyWhileAiming).append(" mouseScale=").append(mouseScale()).append(" version=2 (e lines end with w)\n");
 		recordUntil = System.currentTimeMillis() + seconds * 1000L;
 		recording = true;
 	}
@@ -186,10 +196,18 @@ public final class GyroAim {
 		return calibrateUntil != 0;
 	}
 
-	/** Visible for tests. Feeds one raw sensor event. */
+	private static final long STALE_NS = 200_000_000L;
+	private static long minClockOffset = Long.MAX_VALUE;
+
+	/** Visible for tests. Feeds one raw sensor event (w = NaN when unknown, e.g. old recordings). */
 	static void feed(int kind, float x, float y, float z, long ts) {
+		feed(kind, x, y, z, Float.NaN, ts);
+	}
+
+	/** Visible for tests. Feeds one raw sensor event; for the rotation vector w is the sensor's 4th value. */
+	static void feed(int kind, float x, float y, float z, float w, long ts) {
 		if (kind == 4 || kind == 5) {
-			feedRotation(x, y, z, kind == 5, ts);
+			feedRotation(x, y, z, w, kind == 5, ts);
 			return;
 		}
 		if (kind == 2 || kind == 3) {
@@ -312,12 +330,22 @@ public final class GyroAim {
 	 * matrix -> 2-sample average -> collected until it passes 1.13 px on one axis (1.3 px both) ->
 	 * applied with the landscape factors Amethyst uses. Results are degrees for the camera.
 	 */
-	private static void feedRotation(float x, float y, float z, boolean negativeW, long ts) {
+	private static void feedRotation(float x, float y, float z, float sensorW, boolean negativeW, long ts) {
 		useRotation = true;
 		if (calibrateUntil != 0) calibrateUntil = 0; // nothing to calibrate with this sensor
+		// A gap in the sensor stream (skipped backlog, paused game): the previous reading is stale, so
+		// start over instead of turning the camera by everything that happened during the gap.
+		if (haveQ && lastRotTs != 0 && (ts - lastRotTs > 200_000_000L || ts < lastRotTs)) resetRotation();
+		lastRotTs = ts;
 		System.arraycopy(curR, 0, prevR, 0, 16);
-		double w = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
-		getRotationMatrixFromVector(curR, x, y, z, (float) (negativeW ? -w : w));
+		// Use the sensor's own w (event.values[3]), exactly as Amethyst passes all of event.values to
+		// getRotationMatrixFromVector. Only rebuild it (|w| from the unit length) if the sensor gave none.
+		float w = sensorW;
+		if (Float.isNaN(w) || Math.abs(x * x + y * y + z * z + w * w - 1) > 0.1f) {
+			double rw = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+			w = (float) (negativeW ? -rw : rw);
+		}
+		getRotationMatrixFromVector(curR, x, y, z, w);
 		if (!haveQ) {
 			haveQ = true;
 			warmup = 2; // Amethyst: the first readings can be bogus
@@ -366,6 +394,7 @@ public final class GyroAim {
 	}
 
 	private static float xAvg, yAvg;
+	private static long lastRotTs;
 
 	private static void damper(float[] a) {
 		historyIndex++;
@@ -385,6 +414,7 @@ public final class GyroAim {
 		xTotal = yTotal = xAvg = yAvg = 0;
 		for (float[] h : history) java.util.Arrays.fill(h, 0);
 		storedX = storedY = 0;
+		lastRotTs = 0;
 	}
 
 	/** android.hardware.SensorManager.getRotationMatrixFromVector, 4x4 form. */
