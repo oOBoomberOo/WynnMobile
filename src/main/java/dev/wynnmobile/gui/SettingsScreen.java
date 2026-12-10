@@ -70,6 +70,9 @@ public class SettingsScreen extends WMScreen {
 		controls.rows.add(new Rows.Choice("Next (dialogue) button", "Show the Next button only while an NPC is talking, or all the time.",
 			new String[] {"In dialogue", "Always"}, () -> c.nextOnlyInDialogue ? 0 : 1, i -> c.nextOnlyInDialogue = i == 0));
 		controls.rows.add(new Rows.Toggle("Vibration", "A short buzz when a button is pressed.", () -> c.haptics, v -> c.haptics = v));
+		controls.rows.add(new Rows.Header("Inventories"));
+		controls.rows.add(new Rows.Slider("Hold to pick up", "In menus a tap only selects an item and shows its tooltip. Hold this long to pick it up.",
+			0.2f, 0.8f, 0.05f, () -> c.inventoryHoldMs / 1000f, v -> c.inventoryHoldMs = Math.round(v * 1000), v -> String.format(java.util.Locale.ROOT, "%.2f s", v)));
 
 		Tab combat = tab("Combat", Theme.ICON_COMBAT);
 		combat.rows.add(new Rows.Choice("Class", "Archers attack with right click and use inverted spell combos. Auto reads your weapon.",

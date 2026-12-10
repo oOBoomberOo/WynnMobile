@@ -69,6 +69,7 @@ public final class Draw {
 	public static void translate(GuiGraphics g, float x, float y) { g.pose().translate(x, y, 0); }
 	public static void scale(GuiGraphics g, float s) { g.pose().scale(s, s, 1); }
 	public static void rotate(GuiGraphics g, float radians) { g.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians)); }
+	public static void translate3(GuiGraphics g, float z) { g.pose().translate(0, 0, z); }
 	*///?}
 
 	public static int alpha(int rgb, float a) {
