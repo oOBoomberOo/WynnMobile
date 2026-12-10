@@ -4,3 +4,6 @@ run/
 *.class
 .idea/
 out/
+
+# Local dev and test helpers
+tools/
