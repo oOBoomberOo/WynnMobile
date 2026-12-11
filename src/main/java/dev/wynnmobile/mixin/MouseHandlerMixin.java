@@ -55,6 +55,9 @@ public abstract class MouseHandlerMixin {
 			// Wynntils' screens: touches become gestures (scroll, swipe, pinch, hold menu).
 			if (button == 0 && window == minecraft.getWindow().handle() && dev.wynnmobile.gui.wynntils.WynntilsTouch.handles(dev.wynnmobile.MC.screen())
 				&& dev.wynnmobile.gui.wynntils.WynntilsTouch.onButton(action)) ci.cancel();
+			// Chat: ✕ and keyboard buttons, tap outside to close, drag to scroll the messages.
+			else if (button == 0 && window == minecraft.getWindow().handle() && dev.wynnmobile.gui.ChatTouch.handles(dev.wynnmobile.MC.screen())
+				&& dev.wynnmobile.gui.ChatTouch.onButton(action)) ci.cancel();
 			return;
 		}
 		if (TouchHud.usesMouseFallback() && button == 0) {

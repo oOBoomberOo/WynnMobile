@@ -367,6 +367,8 @@ public final class TouchHud {
 		boolean inGame = WynnMobile.isActive() && dev.wynnmobile.MC.screen() == null && mc.player != null && !dev.wynnmobile.MC.overlayOpen();
 		float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 		if (w != lastW || h != lastH) layout(w, h);
+		dev.wynnmobile.gui.ChatTouch.frame();
+		dev.wynnmobile.gui.TextSync.frame();
 
 		boolean inScreen = WynnMobile.isActive() && dev.wynnmobile.MC.screen() != null;
 		if (inGame != wasInGame) TwoFingerScroll.clear();

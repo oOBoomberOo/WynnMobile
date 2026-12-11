@@ -350,6 +350,7 @@ public final class InventoryTouch {
 		// Off the slots with empty hands, the screen's own handling is harmless and sometimes needed.
 		// With an item held, vanilla would drop it outside the menu, which our tap already decides.
 		passThrough = downSlot == null && !carrying(s);
+		if (passThrough) TextSync.tapped(s, x, y); // the anvil's name box: bring the keyboard back
 		return passThrough;
 	}
 

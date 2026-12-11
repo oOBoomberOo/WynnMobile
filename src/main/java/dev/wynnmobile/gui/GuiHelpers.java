@@ -2,8 +2,6 @@ package dev.wynnmobile.gui;
 
 import dev.wynnmobile.WynnMobile;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 
@@ -14,18 +12,14 @@ public final class GuiHelpers {
 	public static void register() {
 		InventoryTouch.register();
 		dev.wynnmobile.gui.wynntils.WynntilsTouch.register();
+		ChatTouch.register();
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!WynnMobile.isActive()) return;
-			if (needsKeyboard(screen) && WynnMobile.proxy() != null) {
-				WynnMobile.proxy().showKeyboard(true);
-				ScreenEvents.remove(screen).register(s -> {
-					if (WynnMobile.proxy() != null) WynnMobile.proxy().showKeyboard(false);
-				});
+			// Chat brings up its own keyboard (ChatTouch). Other boxes bring it up when tapped.
+			if (screen instanceof AbstractSignEditScreen || screen instanceof AnvilScreen) {
+				TextSync.show(screen);
+				ScreenEvents.remove(screen).register(TextSync::hide);
 			}
 		});
-	}
-
-	private static boolean needsKeyboard(Screen screen) {
-		return screen instanceof ChatScreen || screen instanceof AbstractSignEditScreen || screen instanceof AnvilScreen;
 	}
 }
