@@ -46,100 +46,97 @@ public class SettingsScreen extends WMScreen {
 		Tab camera = tab("Camera", Theme.ICON_CAMERA);
 		camera.rows.add(new CameraPicker());
 		camera.rows.add(new Rows.Header("Action camera"));
-		camera.rows.add(new Rows.Slider("Distance", "How far behind you the camera sits. Capped at normal third-person distance (4 blocks); walls pull it closer.",
+		camera.rows.add(new Rows.Slider("Distance", "How far the camera sits behind you.",
 			2f, ActionCamera.MAX_DISTANCE, 0.5f, () -> c.actionDistance, v -> c.actionDistance = v, v -> String.format("%.1f blocks", v)));
-		camera.rows.add(new Rows.Slider("Height angle", "How steeply the camera looks down at you.",
+		camera.rows.add(new Rows.Slider("Height angle", "How steeply the camera looks down.",
 			15f, 75f, 5f, () -> c.actionPitch, v -> c.actionPitch = v, v -> Math.round(v) + "°"));
 		camera.rows.add(new Rows.Header("Looking around"));
-		camera.rows.add(new Rows.Slider("Look speed", "How fast the view turns when you drag on the right side of the screen.",
+		camera.rows.add(new Rows.Slider("Look speed", null,
 			0.1f, 2f, 0.05f, () -> c.lookSensitivity, v -> c.lookSensitivity = v, v -> Math.round(v * 100) + "%"));
-		camera.rows.add(new Rows.Toggle("Invert look up/down", "Drag down to look up, like a flight stick.", () -> c.invertY, v -> c.invertY = v));
+		camera.rows.add(new Rows.Toggle("Invert look up/down", null, () -> c.invertY, v -> c.invertY = v));
 
 		Tab controls = tab("Controls", Theme.ICON_CONTROLS);
 		controls.rows.add(new Rows.Header("Movement"));
-		controls.rows.add(new Rows.Choice("Joystick area", "Where a thumb starts the joystick. Taps outside it reach the world (tap to face).",
+		controls.rows.add(new Rows.Choice("Joystick area", null,
 			new String[] {"Small", "Medium", "Large"}, () -> c.joystickZoneWidth < 0.35f ? 0 : c.joystickZoneWidth < 0.45f ? 1 : 2, i -> {
 				float[][] z = {{0.3f, 0.45f}, {0.4f, 0.6f}, {0.5f, 0.8f}};
 				c.joystickZoneWidth = z[i][0];
 				c.joystickZoneHeight = z[i][1];
 			}));
-		controls.rows.add(new Rows.Slider("Sprint push", "Push the joystick this far out to sprint.",
+		controls.rows.add(new Rows.Slider("Sprint push", "How far to push the joystick to sprint.",
 			0.6f, 1f, 0.05f, () -> c.sprintThreshold, v -> c.sprintThreshold = v, v -> Math.round(v * 100) + "%"));
 		controls.rows.add(new Rows.Header("Buttons"));
-		controls.rows.add(new Rows.Toggle("Vibration", "A short buzz when a button is pressed.", () -> c.haptics, v -> c.haptics = v));
-		controls.rows.add(new Rows.Header("Tap to perform"));
-		controls.rows.add(new Rows.Toggle("Tap NPC dialogue", "Tap the dialogue box to continue (one Shift), or tap a choice to pick it (its number key).",
+		controls.rows.add(new Rows.Toggle("Vibration", "Buzz when you press a button.", () -> c.haptics, v -> c.haptics = v));
+		controls.rows.add(new Rows.Header("Gestures"));
+		controls.rows.add(new Rows.Toggle("Tap NPC dialogue", "Tap the dialogue box to continue, or tap a choice to pick it.",
 			() -> c.tapDialogue, v -> c.tapDialogue = v));
-		controls.rows.add(new Rows.Toggle("Pouch quick actions", "Tapping your ingredient or emerald pouch in a menu shows Open and Sell all bubbles above it.",
+		controls.rows.add(new Rows.Toggle("Pouch quick actions", "Tap a pouch to get Open and Sell all buttons.",
 			() -> c.pouchQuickActions, v -> c.pouchQuickActions = v));
-		controls.rows.add(new Rows.Toggle("Two-finger scroll", "Put two fingers down together and drag to scroll, like a trackpad. Never changes your hotbar slot.",
+		controls.rows.add(new Rows.Toggle("Two-finger scroll", "Drag with two fingers to scroll.",
 			() -> c.twoFingerScroll, v -> c.twoFingerScroll = v));
-		controls.rows.add(new Rows.Toggle("Character screen controls", "Big Play and Choose buttons on Wynncraft's character selection and creation, in place of the combat controls.",
+		controls.rows.add(new Rows.Toggle("Character screen controls", "Show Play and Choose buttons on the character screen.",
 			() -> c.characterScreenControls, v -> c.characterScreenControls = v));
-		controls.rows.add(new Rows.Header("Inventories"));
-		controls.rows.add(new Rows.Slider("Hold to pick up", "In menus a tap only selects an item and shows its tooltip. Hold this long to pick it up.",
+		controls.rows.add(new Rows.Slider("Hold to pick up", "How long to hold an item to pick it up.",
 			0.2f, 0.8f, 0.05f, () -> c.inventoryHoldMs / 1000f, v -> c.inventoryHoldMs = Math.round(v * 1000), v -> String.format(java.util.Locale.ROOT, "%.2f s", v)));
 
 		Tab combat = tab("Combat", Theme.ICON_COMBAT);
-		combat.rows.add(new Rows.Choice("Class", "Archers attack with right click and use inverted spell combos. Auto reads your weapon.",
+		combat.rows.add(new Rows.Choice("Class", null,
 			new String[] {"Auto", "Archer", "Other"}, () -> c.classMode.ordinal(), i -> c.classMode = WMConfig.ClassMode.values()[i]));
 		combat.rows.add(new Rows.Header("Attack button"));
-		combat.rows.add(new Rows.Toggle("Hold to keep attacking", "Holding Attack still repeats your melee attack (allowed by the Wynncraft rules). Tap = one attack, drag = aim.",
+		combat.rows.add(new Rows.Toggle("Hold to keep attacking", "Keep attacking while you hold Attack.",
 			() -> c.holdToRepeatAttack, v -> c.holdToRepeatAttack = v));
-		combat.rows.add(new Rows.Slider("Repeat speed", "Time between repeated attacks while held.",
+		combat.rows.add(new Rows.Slider("Repeat speed", null,
 			2f, 20f, 1f, () -> (float) c.attackRepeatTicks, v -> c.attackRepeatTicks = Math.round(v),
 			v -> String.format("%.2fs", Math.round(v) / 20f)).enabledWhen(() -> c.holdToRepeatAttack));
-		combat.rows.add(new Rows.Slider("Aim speed on Attack", "How fast dragging on the Attack button turns the view.",
+		combat.rows.add(new Rows.Slider("Aim speed on Attack", "How fast dragging on Attack turns the view.",
 			0.2f, 1.5f, 0.05f, () -> c.attackAimSensitivity, v -> c.attackAimSensitivity = v, v -> Math.round(v * 100) + "%"));
 		combat.rows.add(new Rows.Header("Spells"));
-		combat.rows.add(new Rows.Slider("Click gap", "Time between the three clicks of a spell. Raise it if spells fail on a laggy connection. One press always casts exactly one spell.",
+		combat.rows.add(new Rows.Slider("Click gap", "Raise this if spells fail when you lag.",
 			50f, 300f, 10f, () -> (float) c.leftClickDelayMs, v -> {
 				c.leftClickDelayMs = Math.round(v);
 				c.rightClickDelayMs = Math.round(v);
 			}, v -> Math.round(v) + " ms"));
 
 		Tab aim = tab("Aim & Gyro", Theme.ICON_AIM);
-		aim.rows.add(new Rows.Choice("Gyro aiming", "Turn or tilt the phone to aim, like a controller. In Action camera it turns your character (left/right and up/down) while the camera stays put.",
+		aim.rows.add(new Rows.Choice("Gyro aiming", "Tilt the phone to aim.",
 			new String[] {"Off", "When aiming", "Always"}, () -> !c.gyroEnabled ? 0 : c.gyroOnlyWhileAiming ? 1 : 2, i -> {
 				c.gyroEnabled = i > 0;
 				c.gyroOnlyWhileAiming = i == 1;
 			}));
-		aim.rows.add(new Rows.Slider("Gyro speed", "100% feels exactly like Amethyst's own gyro. Like Amethyst's, it also follows the game's Mouse Sensitivity.",
+		aim.rows.add(new Rows.Slider("Gyro speed", null,
 			0.2f, 3f, 0.05f, () -> c.gyroScale, v -> c.gyroScale = v, v -> Math.round(v * 100) + "%").enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro left/right", null, () -> c.gyroInvertX, v -> c.gyroInvertX = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Toggle("Invert gyro up/down", null, () -> c.gyroInvertY, v -> c.gyroInvertY = v).enabledWhen(() -> c.gyroEnabled));
 		aim.rows.add(new Rows.Header("Feedback"));
-		aim.rows.add(new Rows.Toggle("Outline mob in aim", "A red outline on the mob your crosshair is on. Stops at blocks, never moves your aim.",
+		aim.rows.add(new Rows.Toggle("Outline mob in aim", "Outline the mob you're aiming at.",
 			() -> c.aimOutline, v -> c.aimOutline = v));
 
 		Tab buttons = tab("Buttons", Theme.ICON_BUTTONS);
 		buttons.rows.add(new ButtonPreview());
-		buttons.rows.add(new Rows.Slider("Button size", "Size of every on-screen button.",
+		buttons.rows.add(new Rows.Slider("Button size", null,
 			0.5f, 2f, 0.05f, () -> c.scale, v -> c.scale = v, v -> Math.round(v * 100) + "%"));
-		buttons.rows.add(new Rows.Slider("Button opacity", "How solid the buttons look. Single buttons can override this in the layout editor.",
+		buttons.rows.add(new Rows.Slider("Button opacity", null,
 			0.1f, 1f, 0.05f, () -> c.opacity, v -> c.opacity = v, v -> Math.round(v * 100) + "%"));
-		buttons.rows.add(new Rows.Action("Edit layout", "Drag buttons to move them. Select one to resize it, change its opacity or hide it.",
+		buttons.rows.add(new Rows.Action("Edit layout", "Move, resize or hide buttons.",
 			"Open editor", () -> {
 				WMConfig.save();
 				dev.wynnmobile.MC.setScreen(new LayoutEditorScreen(this));
 			}));
-		buttons.rows.add(new Rows.Action("Reset layout", "Put every button back in its default place, size and opacity.",
+		buttons.rows.add(new Rows.Action("Reset layout", "Put every button back where it was.",
 			"Reset", () -> {
 				TouchHud.resetLayout();
 				WMConfig.save();
 			}));
 
 		Tab fair = tab("Fair play", Theme.ICON_FAIR);
-		fair.rows.add(new Rows.Text("WynnMobile only changes how you give input. It is built to follow the Wynncraft Game Rules:", Theme.TEXT));
-		fair.rows.add(new Rows.Text("• One spell button press casts exactly one spell. Spells never loop or repeat.", Theme.SUBTLE));
-		fair.rows.add(new Rows.Text("• Only melee repeats while you hold Attack, which the rules allow.", Theme.SUBTLE));
-		fair.rows.add(new Rows.Text("• No auto-aim and no targeting: your character only turns where you drag, run, tilt or tap.", Theme.SUBTLE));
-		fair.rows.add(new Rows.Text("• The Action camera is never further than normal third person and walls block it.", Theme.SUBTLE));
-		fair.rows.add(new Rows.Text("• The aim outline only marks what your crosshair already touches and stops at blocks.", Theme.SUBTLE));
-		fair.rows.add(new Rows.Text("Not made by or affiliated with Wynncraft. If unsure, ask Wynncraft staff.", Theme.FAINT));
+		fair.rows.add(new Rows.Text("WynnMobile only changes how you control the game. It follows the Wynncraft rules:", Theme.TEXT));
+		fair.rows.add(new Rows.Text("• One press casts one spell.", Theme.SUBTLE));
+		fair.rows.add(new Rows.Text("• No auto-aim or targeting.", Theme.SUBTLE));
+		fair.rows.add(new Rows.Text("• The camera never goes further than normal third person.", Theme.SUBTLE));
+		fair.rows.add(new Rows.Text("Not affiliated with Wynncraft.", Theme.FAINT));
 		fair.rows.add(new Rows.Header("About"));
 		String version = FabricLoader.getInstance().getModContainer("wynnmobile").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
-		fair.rows.add(new Rows.Text("WynnMobile " + version + ". Press F8 on a keyboard to turn the touch controls on or off.", Theme.SUBTLE));
+		fair.rows.add(new Rows.Text("Version " + version + ". F8 turns touch controls on or off.", Theme.SUBTLE));
 	}
 
 	private Tab tab(String name, int icon) {
