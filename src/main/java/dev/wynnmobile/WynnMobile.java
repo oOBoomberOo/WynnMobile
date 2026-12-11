@@ -55,6 +55,7 @@ public class WynnMobile implements ClientModInitializer {
 		*///?}
 		ClientTickEvents.END_CLIENT_TICK.register(WynnMobile::tick);
 		GuiHelpers.register();
+		dev.wynnmobile.gui.MenuDrag.register();
 	}
 
 	/** Touch controls are on: forced on, or automatic and running on an Android launcher. */

@@ -58,6 +58,9 @@ public abstract class MouseHandlerMixin {
 			// Chat: ✕ and keyboard buttons, tap outside to close, drag to scroll the messages.
 			else if (button == 0 && window == minecraft.getWindow().handle() && dev.wynnmobile.gui.ChatTouch.handles(dev.wynnmobile.MC.screen())
 				&& dev.wynnmobile.gui.ChatTouch.onButton(action)) ci.cancel();
+			// Other menus with lists: drag to scroll them.
+			else if (button == 0 && window == minecraft.getWindow().handle() && dev.wynnmobile.gui.MenuDrag.handles(dev.wynnmobile.MC.screen())
+				&& dev.wynnmobile.gui.MenuDrag.onButton(dev.wynnmobile.MC.screen(), action)) ci.cancel();
 			return;
 		}
 		if (TouchHud.usesMouseFallback() && button == 0) {

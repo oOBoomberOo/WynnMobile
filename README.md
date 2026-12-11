@@ -42,6 +42,7 @@ Things on screen do their job when you tap them, and the mod sends the keys Wynn
 - **NPC dialogue:** tap the dialogue box to continue (one Shift press). When the NPC offers choices, tap one to pick it (it presses that choice's number key). A soft outline and a small "Tap to continue" label show when the box is tappable.
 - **Pouches:** tap your ingredient pouch in a menu and **Open** and **Sell all** bubbles float above it. The emerald pouch gets **Open**.
 - **Two-finger scroll:** put two fingers down together, side by side, and drag to scroll, like a trackpad. It only starts when both fingers land at the same moment, close together and away from buttons, so walking and aiming at the same time never scrolls. It never changes your hotbar slot.
+- **Drag to scroll in every menu:** in Options, Mod Menu, mod config screens, world and server lists, drag a list up or down with one finger and it follows, with a little momentum after a flick. A drag that starts on a button scrolls without pressing it; sliders still slide when you drag sideways, and scroll bars still work.
 - **Character screens:** on Wynncraft's character selection the combat buttons make way for **Play** and **All characters**. In character creation you get big **<** and **>** arrows (or swipe sideways), **Choose** and **Back**.
 
 Each of these can be switched off under Settings > Controls > Tap to perform.

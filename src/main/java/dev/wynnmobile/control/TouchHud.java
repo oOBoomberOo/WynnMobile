@@ -555,7 +555,10 @@ public final class TouchHud {
 				// Not on widgets, and not on Wynntils' screens, which have their own drag and pinch gestures.
 				(fx, fy) -> dev.wynnmobile.MC.screen() != null && !dev.wynnmobile.gui.wynntils.WynntilsTouch.handles(dev.wynnmobile.MC.screen())
 					&& !dev.wynnmobile.gui.InventoryTouch.widgetAt(dev.wynnmobile.MC.screen(), fx, fy),
-				dev.wynnmobile.gui.InventoryTouch::cancelGesture);
+				() -> {
+					dev.wynnmobile.gui.InventoryTouch.cancelGesture();
+					dev.wynnmobile.gui.MenuDrag.cancel();
+				});
 			case UP -> TwoFingerScroll.up(e.id());
 			case CLEAR -> TwoFingerScroll.clear();
 		}
