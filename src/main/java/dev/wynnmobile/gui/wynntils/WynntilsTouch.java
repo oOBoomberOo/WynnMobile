@@ -81,7 +81,8 @@ public final class WynntilsTouch {
 			if (!WynnMobile.isActive() || !Wynntils.isScreen(s)) return;
 			if (s != screen) reset();
 			screen = s;
-			closeFor = null; // widgets may have moved
+			dev.wynnmobile.gui.CloseButton.forget(s); // widgets may have moved
+			dev.wynnmobile.gui.CloseButton.watch(s);
 			TooltipCapture.enabled = true;
 			//? if >=26.4 {
 			/*ScreenEvents.afterExtract(s).register((x, g) -> afterRender(g, s));
@@ -562,39 +563,37 @@ public final class WynntilsTouch {
 
 	// ---- Drawing -------------------------------------------------------------------------
 
-	private static final int CLOSE = 18;
-
-	/** Where the close button sits: the top-right corner, or the nearest free corner if a widget is there. */
-	private static int closeX = -1, closeY;
-	private static Screen closeFor;
-	private static int closeW;
-
-	private static void placeClose(Screen s) {
-		if (closeFor == s && closeW == s.width) return;
-		closeFor = s;
-		closeW = s.width;
-		int[][] spots = {{s.width - CLOSE - 4, 4}, {s.width - CLOSE - 4, s.height - CLOSE - 14}, {4, 4}};
-		for (int[] p : spots) {
-			if (free(s, p[0] - 2, p[1] - 2, CLOSE + 4, CLOSE + 4)) {
-				closeX = p[0];
-				closeY = p[1];
-				return;
-			}
-		}
-		closeX = spots[0][0];
-		closeY = spots[0][1];
+	/**
+	 * The ✕ goes above the screen's panel. Wynntils centres its panel textures and keeps their
+	 * corner in offsetX/offsetY fields; screens without them (maps, full-screen layouts) get the
+	 * screen's corner.
+	 */
+	private static dev.wynnmobile.gui.CloseButton.Menu menuBox(Screen s) {
+		if (s.getClass().getSimpleName().equals("EmoteWheelConfigScreen")) return null; // not centred
+		Integer ox = intField(s, "offsetX"), oy = intField(s, "offsetY");
+		if (ox == null || oy == null || ox <= 0 || oy < 0 || ox * 2 >= s.width || oy * 2 >= s.height) return null;
+		return new dev.wynnmobile.gui.CloseButton.Menu(ox, oy, s.width - ox, s.height - oy);
 	}
 
-	private static boolean free(Screen s, int x, int y, int w, int h) {
-		for (int i = 0; i <= 2; i++) for (int j = 0; j <= 2; j++) {
-			if (s.getChildAt(x + w * i / 2.0, y + h * j / 2.0).isPresent()) return false;
+	private static Integer intField(Object o, String name) {
+		for (Class<?> c = o.getClass(); c != null && c != Screen.class; c = c.getSuperclass()) {
+			try {
+				java.lang.reflect.Field f = c.getDeclaredField(name);
+				if (f.getType() != int.class) return null;
+				f.setAccessible(true);
+				return f.getInt(o);
+			} catch (NoSuchFieldException e) {
+				// keep looking in the superclass
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				return null;
+			}
 		}
-		return true;
+		return null;
 	}
 
 	private static boolean onClose(Screen s, double x, double y) {
-		placeClose(s);
-		return x >= closeX - 4 && x < closeX + CLOSE + 4 && y >= closeY - 4 && y < closeY + CLOSE + 4;
+		if (!dev.wynnmobile.gui.CloseButton.placed(s)) dev.wynnmobile.gui.CloseButton.place(null, s, menuBox(s), false);
+		return dev.wynnmobile.gui.CloseButton.hit(s, x, y);
 	}
 
 	private static void afterRender(GuiGraphics g, Screen s) {
@@ -602,6 +601,8 @@ public final class WynntilsTouch {
 		track(s);
 		if (MC.screen() != s) return; // a tap opened another screen
 		TooltipCapture.endFrame();
+		// Placed before any of our drawing, so only the screen's own drawing counts as its panel's top.
+		dev.wynnmobile.gui.CloseButton.place(g, s, menuBox(s), state != State.IDLE);
 		Font font = Minecraft.getInstance().font;
 		//? if >=1.21.6 {
 		g.nextStratum();
@@ -618,12 +619,7 @@ public final class WynntilsTouch {
 				Draw.ring(g, (float) downX, (float) downY, 8 + 6 * a, Draw.alpha(0xFFFFFF, 0.25f + 0.5f * a));
 			}
 		}
-		// Close button
-		placeClose(s);
-		int cx = closeX, cy = closeY;
-		g.fill(cx, cy, cx + CLOSE, cy + CLOSE, 0xC0181C24);
-		Draw.outline(g, cx, cy, CLOSE, CLOSE, 0x806FA8FF);
-		Draw.label(g, "✕", cx + CLOSE / 2f, cy + CLOSE / 2f + 0.5f, 0xFFE6EBF2);
+		dev.wynnmobile.gui.CloseButton.draw(g, s);
 		drawHint(g, s, font);
 		if (sheet != null) sheet.render(g);
 		//? if <1.21.6 {

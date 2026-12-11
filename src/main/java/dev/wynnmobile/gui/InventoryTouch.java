@@ -12,11 +12,9 @@ import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -92,9 +90,11 @@ public final class InventoryTouch {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> acs) || !WynnMobile.isActive()) return;
 			reset();
-			// The ✕ closes on the finger's lift (onRelease), not on the press: a menu that closed on the
-			// press would leave the rest of the touch to land on the game behind it.
-			Screens.getButtons(screen).add(Button.builder(Component.literal("\u2715"), b -> {}).bounds(width - 22, 4, 18, 18).build());
+			// The ✕ (CloseButton, drawn in afterRender just above the menu) closes on the finger's lift
+			// (onRelease), not on the press: a menu that closed on the press would leave the rest of the
+			// touch to land on the game behind it.
+			CloseButton.place(null, acs, menuBox(acs), false);
+			CloseButton.watch(acs);
 			//? if >=1.21.9 {
 			ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> e.button() != 0 || onPress(acs, e.x(), e.y()));
 			ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> e.button() != 0 || onRelease(acs));
@@ -109,7 +109,10 @@ public final class InventoryTouch {
 			*///?} else {
 			ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> afterRender(g, acs));
 			//?}
-			ScreenEvents.remove(screen).register(s -> reset());
+			ScreenEvents.remove(screen).register(s -> {
+				reset();
+				CloseButton.forget(s);
+			});
 		});
 	}
 
@@ -301,7 +304,15 @@ public final class InventoryTouch {
 	private static final long PAGE_FLIP_MS = 1500;
 
 	private static boolean overClose(Screen s, double x, double y) {
-		return x >= s.width - 25 && x <= s.width - 1 && y >= 1 && y <= 25;
+		return CloseButton.hit(s, x, y);
+	}
+
+	/** The menu's box; the creative tabs above it count as part of it. */
+	private static CloseButton.Menu menuBox(AbstractContainerScreen<?> s) {
+		ContainerScreenInvoker i = inv(s);
+		int l = i.wynnmobile$leftPos(), t = i.wynnmobile$topPos();
+		int tabs = s instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen ? 28 : 0;
+		return new CloseButton.Menu(l, t - tabs, l + i.wynnmobile$imageWidth(), t + i.wynnmobile$imageHeight());
 	}
 
 	private static boolean onPress(AbstractContainerScreen<?> s, double x, double y) {
@@ -543,6 +554,7 @@ public final class InventoryTouch {
 			r.run();
 		}
 		track(s);
+		CloseButton.place(g, s, menuBox(s), state != State.IDLE || closeHeld);
 		// The F swap empties the slot for a moment until Wynncraft puts the item back with its next
 		// page: keep the selection while it is away (briefly), so the new page shows by itself.
 		if (selected != null && !selected.hasItem() && System.currentTimeMillis() - pageFlipAt > PAGE_FLIP_MS) deselect();
@@ -572,6 +584,7 @@ public final class InventoryTouch {
 			g.fill(x, y + 11, x + w, y + 13, 0xFFFF6B6B);
 			g.drawString(font, t, x + 4, y + 2, 0xFFFFFFFF, true);
 		}
+		CloseButton.draw(g, s);
 		drawHint(g, s, font);
 		drawTooltip(g, s, font);
 		if (bubbles != null && selected != null) {
@@ -624,7 +637,7 @@ public final class InventoryTouch {
 		Identifier style = stack.get(DataComponents.TOOLTIP_STYLE);
 
 		int gw = s.width, gh = s.height;
-		float room = gw - 26; // keep clear of the close button
+		float room = gw - 6;
 		List<List<ClientTooltipComponent>> best = null;
 		int bestW = 0, bestH = 0;
 		float scale = 0;
